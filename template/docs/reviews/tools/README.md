@@ -1,0 +1,92 @@
+# Review runners (kept in the repo because the scratchpad is wiped on restart)
+
+The rules of the review (who, in which order, when to stop, what counts as a finding) are in `RULE.md` §17 (Chinese: `RULE.ZH.md`); the reviewers' method and checklists in `docs/whatif.md`; brief, PRIOR and prompt templates in
+`docs/reviews/templates/`. This file is only about running the tools. From the Agentrule template.
+
+<!-- Template note (delete after adoption): keep the table in step with RULE.md §17 item 1 ({{REVIEW_LAYERS}}). -->
+
+## The layers
+
+Layer 0 is the independent tester (人间清醒阿哥, the `qingxing-age` Claude subagent; see `docs/reviews/templates/prompts.md`).
+The model layers each run in their own throwaway worktree, read-only, with the same brief:
+
+| Layer | Runner | Model | Typical time |
+|---|---|---|---|
+| 1 | `deepseek-round.sh` | DeepSeek flash via `crush` | 3–5 min |
+| 2 | `gemini-round.sh` | Gemini 4 Neon (xhigh) via `agy` (`GEMINI_MODEL` overrides) | 8–40 min |
+| 2 | `kimi-round.sh` | Kimi K3.1 Pro via `crush` (when the owner puts Kimi in layer 2) | 5–15 min |
+| 3 | `codex-round.sh` | Codex `gpt-6.2-sol`, effort high, read-only sandbox (`CODEX_MODEL` overrides) | 5–10 min |
+
+**The models are the owner's choice.** When a quota runs out, do not swap one model for another: say so and wait.
+Which model stands in, and when to switch back, is also the owner's call.
+
+## Running a code review (one layer after another)
+
+Layer 0 (阿哥) first. Then each model layer on its own, **one after another**: each in a new scratch folder (the
+runners overwrite `<model>.*` files), at the tip that holds the previous layer's fixes.
+
+```bash
+export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
+BASE=<base>; TIP=$(git rev-parse HEAD)
+S=/path/to/scratch/review-<id>-l1; mkdir -p "$S/extra"
+# $S/BRIEF.md from docs/reviews/templates/BRIEF.md (the same brief for every layer)
+# $S/extra/PRIOR.md from docs/reviews/templates/PRIOR.md (what layer 0 found and what was done)
+git log --oneline "$BASE..$TIP" > "$S/extra/COMMITS.txt"
+git diff "$BASE..$TIP" > "$S/extra/RANGE.diff"        # or limit it to the code folders: -- <dirs>
+# $S/prompt-deepseek.txt from docs/reviews/templates/prompts.md
+docs/reviews/tools/deepseek-round.sh "$S" "$TIP"
+```
+
+Read the report, verify each finding against the code, fix what holds, commit, and write the next PRIOR. Only then
+layer 2, in a new folder with the new tip:
+
+```bash
+TIP=$(git rev-parse HEAD); S=/path/to/scratch/review-<id>-l2; mkdir -p "$S/extra"   # BRIEF, PRIOR, COMMITS, RANGE again
+nohup docs/reviews/tools/gemini-round.sh "$S" "$TIP" > "$S/launch.log" 2>&1 &         # or kimi-round.sh
+```
+
+Fix, commit, PRIOR again, then layer 3 the same way with `codex-round.sh`. A fix goes back to the layer that has to
+confirm it as a small delta round (confirmation prompt in `templates/prompts.md`).
+
+Each runner creates `$S/wt-<model>` at `TIP`, copies `$S/BRIEF.md` (+ `PLAN.md`, + everything in `$S/extra/`) into
+`_review/`, runs the model, writes `$S/<model>.out` (or `.md`), `.err/.log`, `.status`, and touches `$S/<model>.done`.
+**Check the output is not empty, a refusal or a usage-limit message before reading "exit 0" as a review.** Gemini and
+Codex can run longer than a tool timeout: start them with `nohup … &` and watch the `.done` markers. Remove the
+worktrees afterwards (`git worktree remove --force "$S/wt-<model>"`).
+
+## Design audits (all at once)
+
+For **design audits only**, the model layers may run in parallel: `docs/reviews/tools/launch-round.sh "$S" "$TIP" [plan-file]`
+(`LAYERS="deepseek kimi codex"` picks the runners). It fills a `<TIP>` placeholder in BRIEF.md, copies the plan to
+`$S/PLAN.md` and starts the runners with `nohup`. Re-review mode: the brief restates the previous round's findings
+with the author's claimed status and asks for a verification table first.
+
+## Where to stop
+
+`RULE.md` §17.5 is the one definition of residual risk, backend question and finding, and of when to stop. Briefs
+and prompts point to it (as the templates do); never reword it in a brief.
+
+## Mutation check
+
+`python3 docs/reviews/tools/mutate-batch.py "<test paths>" <file> < mutations.txt`, one mutation per line as
+`old ==> new` (a literal `\n` stands for a newline; only the first match changes). It runs the tests once unmutated
+first and stops if they fail (also when the paths match no tests: the baseline then ends as `none` or `fail`); a
+mutation that stops a suite from loading is reported `INVALID`, one that leaves no test to run `NO TESTS`; and exits non-zero unless every mutation was killed. Jest by default; set `MUTATE_TEST_CMD`
+(and the other `MUTATE_*` variables in the script's header) for another runner, `MUTATE_PATH_PREFIX` for a toolchain
+not on PATH. For a time rule, run it under the time zone the rule is about, e.g. `TZ=America/New_York python3 …`.
+
+## Rules that bit before
+
+- `crush run` ignores its permission config → never in the working tree. One `crush` per worktree at a time.
+- API keys are read from `~/.config/<provider>/key` inside the command and never printed.
+- `agy` headless denies the shell tool: the prompt must say "no shell, read files with your file tool"; a shell call
+  ends the review with no output. Keep the inline prompt small. Quota out: "Individual quota reached" in gemini.err,
+  exit 3 with 0 bytes.
+- `codex exec` needs `< /dev/null` or it waits on stdin; `-s read-only` confines writes, not reads, hence the worktree.
+  OpenAI's content filter can cut a run off ("possible cybersecurity risk") while it only reads code; re-running the
+  same round unchanged usually works.
+- Kimi's usage limit shows as "usage limit" / "too many requests" in kimi.err; the round did not happen.
+- Terminals without a UTF-8 locale break some CLIs: export `LANG`.
+- The scripts use macOS `sed -i ''`; on Linux use `sed -i`.
+- Archive brief + reports + PRIORs + prompts under `docs/reviews/<yyyy-mm>/<review-name>/`, with no local scratch paths.
+- A model's finding is a lead: verify against the code before acting; never change code to silence a reviewer.

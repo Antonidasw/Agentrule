@@ -1,0 +1,300 @@
+# {{PROJECT}} AI Development Rules
+
+This document defines the boundaries, confirmation process, review process, commit and delivery standards for AI-assisted development in this repository. All AI-generated, modified, refactored or deleted code must follow it.
+
+This file is authoritative. `RULE.ZH.md` is its Chinese parallel, section by section; the two change in the same commit. Where they conflict, this file wins. Code-level conventions (architecture, naming, time, money, storage…) live in `{{CODE_RULES_FILE}}`; this file does not repeat them and points there only when needed.
+
+<!-- Template note (delete this comment once the project fills it in):
+     From the Agentrule template. {{…}} are placeholders; "[PROJECT FILL-IN]" marks a passage to write for the project; delete the marker once written.
+     All section numbers stay the same in every project (no section is dropped or renumbered); review briefs and whatif.md cite them by number (above all §4 zones, §5 confirmations, §17 review, §18 Git).
+     When a section does not apply to the project, keep its heading and write "Not applicable: reason". -->
+
+## 1. Rule files and language
+
+- External AIs (Codex, Cursor, …) start at the root `AGENTS.md`, then read this file (or `RULE.ZH.md`), then `{{CODE_RULES_FILE}}`. Claude Code loads `CLAUDE.md` by itself and must still read sections 4, 5 and 17 of this file before starting.
+- Talk to the repository owner ({{OWNER}}) in {{OWNER_LANGUAGE}}, conclusion first, plain words. Code, comments, commit messages, PRs and material for external review models are in English.
+- The two files say the same; read either, also for mixed-language requests. Where they conflict, this file wins. Every document has a Chinese parallel with `.ZH` in its name (`AGENTS.ZH.md`, `docs/whatif.ZH.md`, `docs/commit-style.ZH.md`); English files reference English files, and a Chinese parallel may reference the matching `.ZH` file.
+
+## 2. Technology baseline (no stack changes)
+
+Before proposing a plan or changing code, follow the existing stack; do not set up another one on general assumptions.
+
+[PROJECT FILL-IN] List, one per line: language and version, framework, routing, server state and client state, network client, sign-in method, i18n, native or cloud capabilities, build method (whether generated output is in git), test framework, toolchain versions (with any PATH prefix to add), where the backend contract lives. Name the libraries **not** used (e.g. "No MobX").
+
+## 3. Workflow before changes
+
+AI must not make broad changes directly. Before each task:
+
+1. Read the related files: callers, callees, data keys, routes, strings, mocks and their tests; read `{{CODE_RULES_FILE}}` and the relevant sections of the contract.
+2. Check the working tree for uncommitted or third-party changes; never overwrite changes of unknown origin.
+3. State the goal, impact, expected files, risks and verification, and mark each file's zone (section 4).
+4. Ask when a business rule is unclear; never invent backend fields, API semantics, status enums or product logic.
+5. Reuse existing patterns; do not bring in a new architecture, state library, UI library or network wrapper for a local need.
+6. [PROJECT FILL-IN, optional] The project's rhythm, such as design first (e.g. "a new page is drawn on the canvas and seen by {{OWNER}} before it is coded").
+
+## 4. Protected zones (L0 / L1 / L2)
+
+Before changing code, put every target file in one of these zones. **Change only L2 by default. For L0/L1, stop and confirm per section 5.** When a path's role is unclear, treat it as L0.
+
+### 4.1 L0 core (forbidden by default)
+
+Not to be edited, deleted, renamed or refactored without {{OWNER}}'s explicit confirmation:
+
+[PROJECT FILL-IN] List by path. Usually includes:
+- The network client, error model, idempotency, paging; generated code (never edited by hand)
+- Sign-in, session, token store, sign-out, permissions
+- App core, launch gate, navigation skeleton
+- Cache and persistence (allow-list, on-disk structure), database rules and migrations
+- Push, remote config, forced update
+- Dependency and build config (`package.json`, lockfile, compiler / lint / test config, toolchain version files)
+- Generated-output folders, any `.env*`, deployment and signing config
+- External contract files (add a new dated file for a new version, never overwrite)
+- **The rules themselves**: `RULE.md`, `RULE.ZH.md`, `AGENTS.md`, `AGENTS.ZH.md`, `{{CODE_RULES_FILE}}`, `.claude/**`
+- Root configs created later
+- Logic for sign-in, sign-out, tokens, refresh, push registration, forced update, and release builds refusing mock mode
+
+### 4.2 L1 semi-core (may change, confirm first)
+
+[PROJECT FILL-IN] Usually includes:
+- Each module's API adapter layer (wire mapping, unknown enum handling) and mock (the mock speaks the contract; tests rely on it)
+- Each module's write cores, reconciliation, polling, the shape of data keys, pure functions with rules in them, the code that parses deep-link parameters
+- App-wide components, theme, utilities, test harness
+- Cross-cutting capabilities such as location, time formatting, network status
+- `docs/whatif.md`, `docs/commit-style.md` and their `.ZH` parallels, `docs/reviews/tools/**`, `docs/reviews/templates/**` (review rules, scripts and prompts)
+
+### 4.3 L2 working surface (may change, smallest change)
+
+[PROJECT FILL-IN] Usually includes:
+- A module's pages and components within the task
+- Thin route files (for a new page)
+- New strings (all languages together)
+- **New** tests; `docs/**` except the contract and the files listed as L1 above
+- Note: **changing or deleting** an existing test that guards L0/L1 code takes that code's zone — loosening an assertion to make it pass needs the same confirmation as changing the code
+- A bug fix within the task (no refactoring around it)
+
+### 4.4 Enforced behaviour
+
+1. **Stop at the boundary**: the task asks for a page but needs L0/L1 → stop, list the files and why.
+2. **Nothing "while I'm here"**: no incidental changes to the network layer, session, cache, dependencies, native or deployment config; no repo-wide formatting.
+3. **No splitting to dodge**: an L0/L1 change is not split into small commits to look low-risk.
+4. **Unsure means L0.**
+
+## 5. Confirmation levels
+
+This project moves in steps {{OWNER}} releases. "Start step N" is **one confirmation** for the features of step N in the table below. It covers:
+
+- the L1 and L2 files those features need;
+- fixes for review findings **verified** during that step (within that step's code);
+- the L0 files the step needs — **listed when the step starts** and confirmed once when {{OWNER}} releases it. L0 outside that list still needs two confirmations (§5.3).
+
+[PROJECT FILL-IN] Step table:
+
+| Step | Content | Which part of the plan |
+|---|---|---|
+| 0 | … | … |
+| 1 | … | … |
+
+If the plan file is only on {{OWNER}}'s computer, external AIs cannot read it: this table and the scope given at the start of a step decide. Anything beyond that step's scope is confirmed per the three levels below. A project that does not move in steps deletes the opening of this section and the table, and keeps only the three levels below.
+
+### 5.1 May be done directly (still say which files and why)
+
+All of:
+
+- At most 3 files and 200 lines;
+- L2 only; no dependencies, native or deployment config, build config, auth, network base, persistence or data migration;
+- No deleting, batch renaming or batch formatting;
+- No change to a core user-visible flow ([PROJECT FILL-IN]: list the core flows, e.g. sign-in, check-in, payment, push).
+
+### 5.2 One confirmation
+
+Any of the following: give a plan (goal, files with zones, approach, risks, verification commands) and wait for confirmation before starting:
+
+- 4–5 files, or 200–400 lines;
+- A new page, component, data query or API call;
+- A change to a user-visible flow, form, list filter, or how a write's result is shown;
+- A change to shared components, shared utilities, theme; strings in several languages;
+- Touching L1.
+
+### 5.3 Two confirmations
+
+Any of the following: a plan (first confirmation), then a file-by-file execution checklist (second confirmation); start only after both are clearly answered:
+
+- More than 5 files or 400 lines (outside a released step);
+- Deleting, moving or renaming files or folders;
+- Touching L0;
+- Adding, removing or upgrading dependencies (including automated fixes a tool suggests); changing permission declarations, app id, scheme, version;
+- Sign-in, sign-out, tokens, refresh, push, forced update, the mock-mode gate;
+- The persistence allow-list, cache key shapes, secure-storage keys, the structure of anything written to disk or of the database;
+- The semantics of idempotent writes (frozen request, resend, reconciliation);
+- Sensitive capabilities such as camera, file upload, payment;
+- Batch formatting, batch lint fixes, batch replacements, automated migrations;
+- Anything that affects release, signing, deployment or production.
+
+If the real scope grows beyond what was confirmed, stop and confirm again.
+
+## 6. Code rules
+
+Everything in `{{CODE_RULES_FILE}}`'s code conventions applies. In addition, the general ones:
+
+- Type checking at its strictest; explicit types in new code. No casual `any`, `@ts-ignore`, `@ts-nocheck` (or the language's equivalent); allowed only when third-party types are missing and cannot reasonably be declared, with the reason written down.
+- Pure logic in pure functions with injected IO, no native or cloud SDK imports, tested directly by unit tests; framework bindings beside them.
+- Async effects handle loading, error and offline, and write no state after a component unmounts or the page is left.
+- [PROJECT FILL-IN, optional] Framework-specific rules (e.g. the React Compiler lint, virtualised lists for large lists, no Web APIs on native code paths).
+
+## 7. Folders and responsibilities
+
+[PROJECT FILL-IN] See `{{CODE_RULES_FILE}}` "Layout". Write the main points: where routes go, where cross-cutting code goes, how feature modules are split, whether pages may send requests or touch wire fields themselves.
+
+## 8. State and cache
+
+- Server state lives in one place only ([PROJECT FILL-IN]: which library); data keys only come from one shared factory and always carry the environment and the user.
+- Only the allow-list is written to disk ([PROJECT FILL-IN]: list it); personal data, signed URLs and form drafts are not written to disk by default.
+- Sign-out clears the cache; a late answer (after someone else signed in) is never written to the cache — a session epoch or an equivalent decides.
+
+## 9. Network and API
+
+- Use the project's one HTTP client only; no other wrapper, no hard-coded addresses in pages.
+- The wire shape stops at the adapter: field-name conversion, unknown fields ignored, unknown enums → `'other'`, a malformed 200 is a bad answer.
+- Idempotent writes: a frozen body (serialised once; the same `Idempotency-Key` replays the same bytes); a new intent is a new key.
+- A 409 or a lost answer is not a failure yet: read the object again; if the server shows the action done, it succeeded; otherwise resend the same key and body, or show the server's reason.
+- Logs carry method, path, status, error code and request id only — never a request or response body, a token or personal data.
+- Changes to 401 / token / sign-out / version check / push registration need two confirmations.
+- [PROJECT FILL-IN, optional] A project with no idempotent writes or no backend deletes the matching items and says so.
+
+## 10. UI and interaction
+
+- Colours and sizes only from theme tokens ([PROJECT FILL-IN]: file path, brand guide); touch targets ≥ 44pt (mobile).
+- Business rules live in the backend: buttons follow the server's flags; a flag the contract has but the answer lacks counts as "no"; an action the contract has no flag for keeps its button enabled and the server's answer decides. The client never works out "can I" itself. Where this repository is the backend too (Cloud Functions, database security rules, …), the rules live in its server side, and client code still never works them out.
+- Write buttons show loading / disabled against double submits; key actions have a clear way out.
+- Small screens, safe areas, the keyboard and the system back button are handled (mobile), or narrow windows and keyboard use (Web).
+- Errors are understandable; the server's own sentence is shown as written, never a raw exception object.
+
+## 11. Internationalisation
+
+[PROJECT FILL-IN, optional] Which languages are supported, where the string files are, the key naming rule, whether there is a missing-key test. The principle: every user-visible string (titles, buttons, labels, empty states, errors, accessibility labels) goes through the translation function; all languages change in the same commit. A single-language project writes "Not applicable".
+
+## 12. Platform capabilities and permissions
+
+- Platforms and frameworks change their APIs with every major version: read the official docs for that version before using one, never from memory ([PROJECT FILL-IN]: docs address and version).
+- Native or cloud config is changed only at its source ([PROJECT FILL-IN]: e.g. `app.json` config plugins, `firebase.json`); generated output is never edited by hand.
+- A new permission comes with its purpose string, the platform differences and what happens when it is refused.
+- Push, location and camera results on a simulator are not final; device-only checks go in `{{DEVICE_CHECKS_FILE}}`.
+- Do not upgrade the major version of a framework, SDK or runtime on your own.
+
+## 13. Local storage and persistence
+
+- Tokens only in secure storage; the persisted cache only holds section 8's allow-list.
+- Before changing a persisted key, the cache structure or the database structure, state what happens to existing data (compatibility or migration); two confirmations.
+- Large files and images are not kept long-term in memory state or the cache; temporary files are deleted after use.
+
+## 14. Build, dependencies and configuration
+
+- Before adding a dependency, state its purpose, alternatives, size, compatibility and whether it affects native builds or deployment; then use the project's install command ([PROJECT FILL-IN], e.g. `npx expo install`).
+- The lockfile comes only from a real install command, never edited by hand.
+- [PROJECT FILL-IN] Which build and generate commands may be run directly, and which (cleaning, deleting generated output, clearing caches) need confirmation first.
+- Builds in mock mode, or with an empty API address or identity provider, must refuse to start outside development mode; never weaken this.
+- Version, app id, deployment project and store links: two confirmations.
+
+## 15. Security and privacy
+
+- Never commit keys, tokens, certificates, `.env*` (`.env.example` holds explanations and harmless defaults only), private accounts or production credentials.
+- **Production is read-only**, and read only when the task needs it; production data is shown to {{OWNER}} in chat only and never goes into commits, comments, test data, design boards, documents for other teams or review material.
+- Never log Authorization, push tokens, phone numbers, emails, addresses, GPS or other personal details.
+- Deep links, QR codes, push payloads, server answers and user input are untrusted input: validated before they drive navigation, queries or display.
+- Destructive actions (delete, sign-out, clearing caches) have an explicit confirmation and error handling.
+
+## 16. Verification
+
+After a change, report what was run and what was not:
+
+- **Before every commit**: `{{CHECK_CMD}}` ([PROJECT FILL-IN]: which checks it includes), and confirm its exit code is 0.
+- **Tests of core rules**: before committing, break the rule once on purpose and confirm a test fails (mutation check; tool: `docs/reviews/tools/mutate-batch.py`).
+- **UI**: [PROJECT FILL-IN] which devices / simulators / browsers to walk through, and how many must pass; attach screenshots or say what was seen.
+- **Checks that need a real device or the real environment**: listed in `{{DEVICE_CHECKS_FILE}}`; the delivery says "not verified on a device / in the real environment".
+- Anything not run because of the environment: say so, why, and the remaining risk.
+
+## 17. Code review
+
+**Every code change goes through review.** The method and checklists are in `docs/whatif.md`; scripts and usage in `docs/reviews/tools/README.md`.
+
+**The unit of review** is a step (or the batch before a push): all its commits are reviewed together as one range, not each commit on its own. Commits that only change tests or docs join the next review's range; changes to the rules (L0 `RULE*`, `AGENTS*`, `{{CODE_RULES_FILE}}`; L1 `docs/whatif*`, `docs/commit-style*`, `docs/reviews/templates/**`, `docs/reviews/tools/**`) are read by {{OWNER}} before they are pushed.
+
+1. **Order** (one layer after another, cheapest first): {{REVIEW_LAYERS}}. Fix and commit what is true after each layer before the next; a fix goes back as a small delta round to the layer that must confirm it.
+2. **Run it, don't ask**: review is routine and needs no permission each time. The repository's main Claude session runs the pipeline; changes written by an external AI are handed to it for review. The author's model never reviews its own change: the next layer in the pipeline covers that layer, and the record says so. **The models are {{OWNER}}'s choice; when a quota runs out, never swap models on your own** — stop, say so and wait; {{OWNER}} also decides the stand-in model and when to switch back.
+3. **Read-only layers**: each model works in its own throwaway worktree, read-only; the independent tester runs tests and mutations in their own worktree, never in the author's working tree.
+4. **A finding is a lead, not a verdict**: verify it against the code before acting; never change code just to silence a reviewer. A finding that does not hold is answered, with the reason, in the next layer's PRIOR summary.
+5. **How to classify, where to stop** (the one definition; `docs/whatif.md` and the tools README point here):
+   - A **failure** is something going wrong: storage failing, the network dropping, an answer lost, the process killed, a server error. A **condition** is something normal: time passing, the user's actions, another device's or another user's actions.
+   - A sequence that needs **two or more independent failures** at once goes under "Residual risk", not findings.
+   - Anything only a server or team **outside this repository** can fix goes under "Questions for the backend" (added to the running list for that team), not findings. A defect in server code inside this repository is still a finding.
+   - What this project could avoid and needs at most one failure plus any normal conditions is a finding; a minor consequence makes it P3.
+   - When the last layer's ({{FINAL_LAYER}}) confirmation rounds report only P3s, or after three confirmation rounds, stop and hand the remaining items with a recommendation to {{OWNER}}; do not add rounds on your own.
+6. **Archive**: brief, each layer's report and the PRIOR summary (each layer's findings and what was done) go in `docs/reviews/<yyyy-mm>/<name>/`, with local temp paths stripped. Templates are in `docs/reviews/templates/`.
+7. **Passed ≠ pushed**: a passed review only makes a batch ready; pushing still needs {{OWNER}}'s word (section 18).
+
+## 18. Git and commits
+
+- One user-visible feature per commit, about ≤ 250 changed lines; plan commit boundaries before starting. Larger: split first; if it truly cannot be split, say why in the commit's bullets.
+- Commit messages follow `docs/commit-style.md`: subject `<scope>: <outcome>`, 2–4 bullets, one line of zones and checks, an attribution line naming the model that actually ran; no review transcripts.
+- `{{CHECK_CMD}}` must exit 0 before a commit; never chain a failing check and a commit with `;`.
+- **Never push on your own**: the remote is {{REMOTE}}; every batch needs {{OWNER}}'s own word "{{PUSH_WORD}}". No merging, releasing or deploying unless {{OWNER}} says so.
+- Never rewrite pushed history; confirm before commands that rewrite the working tree (`reset --hard`, `checkout -- .`, `clean`).
+
+## 19. Delivery format
+
+Every delivery includes:
+
+1. The changed files (marked L0 / L1 / L2);
+2. A summary of the change (for {{OWNER}}, in plain words);
+3. Verification run and results (test count, exit code, devices walked through);
+4. What was not verified and the remaining risks;
+5. If a confirmation was triggered, {{OWNER}}'s words or the points they confirmed;
+6. Whether anything was pushed (default: no).
+
+Never reply only "done".
+
+## 20. Forbidden
+
+- Broad refactoring without confirmation; unrelated changes while fixing one thing; batch formatting that pollutes the diff.
+- Overwriting {{OWNER}}'s or anyone else's uncommitted changes.
+- Frameworks that conflict with the stack; bypassing the project's HTTP client, state library, i18n or routing with a parallel system.
+- Deciding business rules on the client; config values are for hint text only.
+- Changing production APIs, app id, certificates, push or deployment configuration without two confirmations.
+- Changing the structure of data on disk or of the database without stating compatibility.
+- Pushing, merging, releasing or deploying without {{OWNER}}'s agreement.
+- [PROJECT FILL-IN, optional] Project-specific prohibitions.
+
+## 21. Question templates
+
+Before a low-risk change:
+
+```text
+I will change A/B (both L2) to fix X. No dependencies, native or deployment config, or persistence. Verification: {{CHECK_CMD}} + a walk-through.
+```
+
+One confirmation:
+
+```text
+This needs one confirmation: it adds page Y (touches L1: …).
+Goal: … Files: … (zones) Approach: … Risks: … Verification: …
+Please confirm whether to start.
+```
+
+Two confirmations (first):
+
+```text
+This triggers two confirmations: it changes A/B/C (L0: …) across more than 5 files.
+Plan: … Risks: … Rollback: … Verification: …
+Please confirm whether to move to the detailed checklist.
+```
+
+Two confirmations (second):
+
+```text
+Detailed checklist:
+1. File A: …
+2. File B: …
+Will not change: …
+Will run: …
+Please confirm whether to start.
+```
