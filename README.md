@@ -41,6 +41,7 @@ and on conflict the English one wins.
 | `agents/*.md` (Chinese: `agents/zh/`) | The two role definitions | `~/.claude/agents/` (pick one language) |
 | `global/CLAUDE.team.md` (+ `.ZH`) | Team roster and shared rules for roles | a section of `~/.claude/CLAUDE.md` |
 | `examples/expo-mobile-app.md` | What a filled-in project looks like | not copied |
+| `tests/` | Tests of the tools: `python3 -m unittest discover -s tests` | not copied |
 
 ## Adopting it in a project
 

@@ -36,6 +36,7 @@ AI 会话写代码，一条由不同模型组成的流水线一层接一层地�
 | `agents/*.md`（中文：`agents/zh/`） | 两个角色的定义 | `~/.claude/agents/`（选一种语言） |
 | `global/CLAUDE.team.md`（+ `.ZH`） | 花名册和角色共同规矩 | `~/.claude/CLAUDE.md` 里的一节 |
 | `examples/expo-mobile-app.md` | 填好之后长什么样 | 不复制 |
+| `tests/` | 工具的测试：`python3 -m unittest discover -s tests` | 不复制 |
 
 ## 用到一个项目里
 

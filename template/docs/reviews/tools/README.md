@@ -22,8 +22,8 @@ Which model stands in, and when to switch back, is also the owner's call.
 
 ## Running a code review (one layer after another)
 
-Layer 0 (阿哥) first. Then each model layer on its own, **one after another**: each in a new scratch folder (the
-runners overwrite `<model>.*` files), at the tip that holds the previous layer's fixes.
+Layer 0 (阿哥) first. Then each model layer on its own, **one after another**: each in a new scratch folder, at the
+tip that holds the previous layer's fixes.
 
 ```bash
 export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
@@ -41,18 +41,24 @@ Read the report, verify each finding against the code, fix what holds, commit, a
 layer 2, in a new folder with the new tip:
 
 ```bash
-TIP=$(git rev-parse HEAD); S=/path/to/scratch/review-<id>-l2; mkdir -p "$S/extra"   # BRIEF, PRIOR, COMMITS, RANGE again
+TIP=$(git rev-parse HEAD); S=/path/to/scratch/review-<id>-l2; mkdir -p "$S/extra"   # again BRIEF, PRIOR, COMMITS, RANGE and the prompt
 nohup docs/reviews/tools/gemini-round.sh "$S" "$TIP" > "$S/launch.log" 2>&1 &         # or kimi-round.sh
 ```
 
 Fix, commit, PRIOR again, then layer 3 the same way with `codex-round.sh`. A fix goes back to the layer that has to
 confirm it as a small delta round (confirmation prompt in `templates/prompts.md`).
 
-Each runner creates `$S/wt-<model>` at `TIP`, copies `$S/BRIEF.md` (+ `PLAN.md`, + everything in `$S/extra/`) into
-`_review/`, runs the model, writes `$S/<model>.out` (or `.md`), `.err/.log`, `.status`, and touches `$S/<model>.done`.
-**Check the output is not empty, a refusal or a usage-limit message before reading "exit 0" as a review.** Gemini and
-Codex can run longer than a tool timeout: start them with `nohup … &` and watch the `.done` markers. Remove the
-worktrees afterwards (`git worktree remove --force "$S/wt-<model>"`).
+Each runner creates `$S/wt-<model>` at `TIP` and fills its `_review/` folder: `$S/BRIEF.md` (a `<TIP>` in it becomes
+the commit), `$S/PLAN.md` if there is one, and everything in `$S/extra/`. It runs the model, writes `$S/<model>.out`
+(Codex: `.md`), `.err` or `.log`, and `.status`, and touches `$S/<model>.done`, also when it fails or is stopped.
+**Exit 0 means a finished review**: the CLI ended without an error, and the last 25 lines of the report hold a verdict
+in capitals (`APPROVE`, `APPROVE WITH FIXES`, `REJECT`). So the brief or the prompt must ask for one at the end, as the
+templates do. Anything else (a refusal, a usage limit, an answer that was cut off) is exit 1. The last line of
+`$S/<model>.status` says `REVIEW of <commit>` or `NOT A REVIEW: <why>`. A report that was already in the folder is kept
+as `<model>.prev.<time>.*`.
+
+Gemini and Codex can run longer than a tool timeout: start them with `nohup … &` and watch the `.done` markers.
+Remove the worktrees afterwards (`git worktree remove --force "$S/wt-<model>"`).
 
 ## Design audits (all at once)
 
@@ -85,7 +91,8 @@ not on PATH. For a time rule, run it under the time zone the rule is about, e.g.
 - `codex exec` needs `< /dev/null` or it waits on stdin; `-s read-only` confines writes, not reads, hence the worktree.
   OpenAI's content filter can cut a run off ("possible cybersecurity risk") while it only reads code; re-running the
   same round unchanged usually works.
-- Kimi's usage limit shows as "usage limit" / "too many requests" in kimi.err; the round did not happen.
+- Kimi's usage limit shows as "usage limit" / "too many requests" in kimi.err, and the status file points to it; the
+  round did not happen.
 - Terminals without a UTF-8 locale break some CLIs: export `LANG`.
 - The scripts use macOS `sed -i ''`; on Linux use `sed -i`.
 - Archive brief + reports + PRIORs + prompts under `docs/reviews/<yyyy-mm>/<review-name>/`, with no local scratch paths.
