@@ -24,13 +24,18 @@ A made-up project to show what the placeholders and zones look like once filled.
   `src/core/query/**` (cache and what may be persisted), `src/core/notifications/**`, `src/core/config/**`, the
   navigation skeleton (`src/app/_layout.tsx`, the tab layout), `app.json`, `package.json`, the lockfile,
   compiler / lint / test config, `.node-version`, `ios/**` and `android/**` (generated), `.env*`, `docs/api/**` (the
-  backend's contract drafts), and the rule files themselves.
+  backend's contract drafts), the rule files themselves with `.claude/**`, and the files that make a tool run
+  something by itself (`.mcp.json`, `.codex/**`, `.cursor/**`, `.github/**`, …).
 - **L1:** each module's `api/http/**` (wire mapping), `api/mock/**`, `hooks/**` (write cores, reconciliation),
   `queries/**` (key shapes), `models/**` (pure functions with rules), `screens/routes.tsx` (deep-link params); shared
   location, i18n, network, theme and UI; test scaffolding; `docs/whatif*`, `docs/commit-style*`,
   `docs/reviews/tools/**`, `docs/reviews/templates/**`.
 - **L2:** a module's `screens/**` and `components/**`, route re-export files, new strings in every language at once,
   new tests, other docs.
+
+## Cleared review providers (RULE §15)
+
+DeepSeek, Google, Moonshot and OpenAI, cleared by Sam on 2026-12-01.
 
 ## Steps (RULE §5)
 

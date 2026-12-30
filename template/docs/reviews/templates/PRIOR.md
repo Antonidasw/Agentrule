@@ -20,3 +20,5 @@ Statuses: FIXED · FIXED (tests) · NOT A DEFECT · KNOWN (owner kept it) · BAC
 Test gaps from the mutation battery closed with tests: <list>. Not added: <list, with why>.
 
 Checks: `{{CHECK_CMD}}` green (<n> tests). Walked on <devices>. Mutation check: <n> mutations, <n> killed.
+
+Layers left out: <none, or which and why>. After the last layer: batch PASSED / NOT PASSED (RULE §17.7), P1 and P2 left, kept ones too: <ids>.

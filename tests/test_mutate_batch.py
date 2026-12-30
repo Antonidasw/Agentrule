@@ -1,0 +1,239 @@
+"""mutate-batch.py: real unittest and pytest runs, and output recorded from Jest, Vitest and pytest.
+
+From the repository root: python3 -m unittest discover -s tests
+"""
+import importlib.util
+import os
+import pathlib
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+TOOL = pathlib.Path(__file__).resolve().parent.parent / 'template/docs/reviews/tools/mutate-batch.py'
+RULE = 'LIMIT = 5\n\n\ndef allowed(n):\n    return n <= LIMIT\n\n\ndef unguarded(n):\n    return n > 1000\n'
+UNITTEST = '''import unittest
+import rule
+
+
+class T(unittest.TestCase):
+    def test_limit(self):
+        self.assertTrue(rule.allowed(5))
+        self.assertFalse(rule.allowed(6))
+'''
+PYTEST = 'import rule\n\n\ndef test_limit():\n    assert rule.allowed(5)\n    assert not rule.allowed(6)\n'
+
+# What the runners print when a file under test does not load: jest 30.5, vitest 3.2 and 5.1, pytest 9.1.
+DID_NOT_LOAD = {
+    'jest': 'FAIL t/rule.test.js\n  ● Test suite failed to run\n\n    Jest encountered an unexpected token\n',
+    'jest, required inside a test': '''FAIL t/rule.test.js
+  ● limit
+
+    Jest encountered an unexpected token
+
+    Jest failed to parse a file. This happens e.g. when your code or its dependencies use non-standard JavaScript syntax
+''',
+    'jest, required inside a test, the end only': '    Details:\n\n    SyntaxError: /project/src/rule.js: Unexpected token (1:22)\n',
+    'ts-jest, required inside a test': '  ● limit\n\n    \x1b[96msrc/rule.ts\x1b[0m:\x1b[93m1\x1b[0m:\x1b[93m23\x1b[0m - \x1b[91merror\x1b[0m\x1b[90m TS1109: \x1b[0mExpression expected.\n',
+    'jest with SWC, required inside a test': '  ● limit\n\n      x Expression expected\n       ,-[/project/src/rule.ts:3:1]\n\n    Caused by:\n        Syntax Error\n',
+    'vitest': '⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯\n\n FAIL  t/rule.test.js [ t/rule.test.js ]\nError: boom\n ❯ src/rule.js:1:7\n',
+    'vitest 3, imported inside a test': ' FAIL  t/rule.test.js > limit\nRollupError: Parse failure: Expression expected\nAt file: /src/rule.js:1:17\n',
+    'vitest 5, imported inside a test': ' FAIL  t/rule.test.js > limit\nRolldownError: Parse failure: Parse failed with 1 error:\nUnexpected token\n',
+    'vitest 5, with its colours': '\x1b[31m\x1b[1mRolldownError\x1b[22m: Parse failure: Parse failed with 1 error:\nUnexpected token\x1b[39m\n',
+    'vitest, not parsed, imported inside a test': ' FAIL  t/rule.test.js > limit\nError: Failed to parse source for import analysis because the content contains invalid JS syntax.\n',
+    'vitest, TypeScript imported inside a test': ' FAIL  t/rule.test.js > limit\nError: Transform failed with 1 error:\n',
+    'pytest, conftest.py': "ImportError while loading conftest '/project/tests/conftest.py'.\ntests/conftest.py:1: in <module>\n    import rule\n",
+    'pytest, a test file': '_____________________ ERROR collecting tests/test_rule.py ______________________\ntests/test_rule.py:1: in <module>\n',
+    'pytest, pytest_configure': 'INTERNALERROR> Traceback (most recent call last):\nINTERNALERROR> RuntimeError: boom\n',
+}
+# A test that failed, although the text looks close to one of the above.
+FAILED = {
+    'jest, JSON.parse threw': '''FAIL t/rule.test.js
+  ● parse
+
+    SyntaxError: Unexpected non-whitespace character after JSON at position 7 (line 1 column 8)
+        at JSON.parse (<anonymous>)
+''',
+    'vitest': '⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯\n\n FAIL  t/rule.test.js > limit\nAssertionError: expected true to be false\n',
+    'pytest': "E       SyntaxError: invalid syntax\nFAILED tests/test_rule.py::test_limit - SyntaxError: invalid syntax\n1 failed in 0.02s\n",
+}
+# The runner failed, but no test did: a missed coverage threshold, a config or a plugin that does not load.
+NO_TEST_FAILED = {
+    'jest': 'Jest: Coverage for branches (50%) does not meet "global" threshold (100%)\n\nTest Suites: 1 passed, 1 total\nTests:       2 passed, 2 total\n',
+    'jest, globalSetup': 'Error: Jest: Got error running globalSetup - /project/setup.js, reason: missing is not defined\n',
+    'vitest': '      Tests  1 passed (1)\nERROR: Coverage for branches (50%) does not meet global threshold (100%)\n',
+    'pytest': 'ERROR: Coverage failure: total of 75 is less than fail-under=100\nFAIL Required test coverage of 100% not reached. Total coverage: 75.00%\n2 passed in 0.02s\n',
+    'pytest, a file that does not load, with --tb=no': 'ERROR tests/test_rule.py - NameError: name \'missing\' is not defined\n1 error in 0.05s\n',
+}
+# Stands in for a runner: passes on the untouched file, else prints a recording and fails.
+FAKE = '''
+import os, pathlib, sys, time
+with open('runs.log', 'a') as log:
+    log.write(pathlib.Path('rule.js').read_text())
+time.sleep(float(os.environ.get('FAKE_SLEEP', '0')))
+if 'BROKEN' in pathlib.Path('rule.js').read_text():
+    getattr(sys, os.environ.get('FAKE_STREAM', 'stderr')).write(pathlib.Path('recording.txt').read_text(encoding='utf-8'))
+    sys.exit(1)
+'''
+
+
+class MutateBatch(unittest.TestCase):
+    def setUp(self):
+        self.dir = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
+        (self.dir / 'rule.py').write_text(RULE)
+        (self.dir / 'rule.js').write_text('const LIMIT = 5;\n')
+        (self.dir / 'fake.py').write_text(FAKE)
+        os.utime(self.dir / 'rule.py', (1000000000, 1000000000))
+
+    def start(self, target, file, runner, **env):
+        return subprocess.Popen(
+            [sys.executable, str(TOOL), target, file], cwd=self.dir, text=True, encoding='utf-8',
+            env={**os.environ, 'PYTHONIOENCODING': 'utf-8', 'MUTATE_TEST_CMD': f'"{sys.executable}" {runner}', **env},
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        )
+
+    def check(self, target, file, mutations, runner='-m unittest', **env):
+        """Returns the exit code, the verdicts in order, and everything that was printed."""
+        run = self.start(target, file, runner, **env)
+        out, _ = run.communicate('\n'.join(mutations) + '\n', timeout=60)
+        return run.returncode, [line.split(' |')[0].strip() for line in out.split('counts:')[0].splitlines() if ' | ' in line], out
+
+    def unchanged(self, name='rule.py', text=RULE):
+        self.assertEqual((self.dir / name).read_text(), text)
+        self.assertFalse((self.dir / f'{name}.mutate-orig').exists())
+
+    def test_every_verdict_with_unittest(self):
+        (self.dir / 'test_rule.py').write_text(UNITTEST)
+        for target in ('test_rule', 'discover'):   # a module that does not load is reported differently
+            with self.subTest(target):
+                code, verdicts, out = self.check(target, 'rule.py', [
+                    'n <= LIMIT ==> n < LIMIT', 'n > 1000 ==> n > 1001', 'LIMIT = 5\\n ==> LIMIT = missing\\n', 'n >= LIMIT ==> n', 'n <= LIMIT',
+                ])
+                self.assertEqual((code, verdicts), (1, ['KILLED', 'SURVIVED', 'INVALID', 'NOT FOUND', 'BAD LINE']), out)
+                self.unchanged()
+                self.assertEqual((self.dir / 'rule.py').stat().st_mtime, 1000000000)
+        self.assertEqual(self.check('test_rule', 'rule.py', ['n <= LIMIT ==> n < LIMIT'])[0], 0)
+        self.assertEqual(self.check('test_rule', 'rule.py', [])[0], 1, 'no mutation proves nothing')
+
+    def test_nothing_is_mutated_when_the_tests_do_not_pass_or_do_not_exist(self):
+        (self.dir / 'test_rule.py').write_text(UNITTEST.replace('allowed(6)', 'allowed(5)'))
+        (self.dir / 'empty').mkdir()
+        for target, reason in {'test_rule': 'fail', 'discover -s empty': 'none', 'no_such_test': 'invalid'}.items():
+            with self.subTest(target):
+                code, verdicts, out = self.check(target, 'rule.py', ['n <= LIMIT ==> n < LIMIT'])
+                self.assertEqual((code, verdicts), (1, []))
+                self.assertIn(f'({reason}); nothing was mutated', out)
+        self.unchanged()
+
+    def test_python_that_does_not_compile_is_invalid_wherever_it_is_imported(self):
+        (self.dir / 'test_rule.py').write_text(
+            UNITTEST.replace('import rule\n', '').replace('        self.assertTrue', '        import rule\n        self.assertTrue'))
+        code, verdicts, out = self.check('test_rule', 'rule.py', ['return n <= LIMIT ==> return n <=', 'n <= LIMIT ==> n < LIMIT'])
+        self.assertEqual((code, verdicts), (1, ['INVALID', 'KILLED']), out)
+
+    @unittest.skipUnless(importlib.util.find_spec('pytest'), 'pytest is not installed')
+    def test_pytest_with_the_module_imported_by_conftest(self):
+        (self.dir / 'test_rule.py').write_text(PYTEST)
+        (self.dir / 'conftest.py').write_text('import rule  # noqa: F401\n')
+        code, verdicts, out = self.check('test_rule.py', 'rule.py', [
+            'n <= LIMIT ==> n < LIMIT', 'n > 1000 ==> n > 1001', 'LIMIT = 5\\n ==> LIMIT = missing\\n', 'return n <= LIMIT ==> return n <=',
+        ], '-m pytest -q -p no:cacheprovider')
+        self.assertEqual((code, verdicts), (1, ['KILLED', 'SURVIVED', 'INVALID', 'INVALID']), out)
+
+    def test_recorded_output_of_other_runners(self):
+        for expected, recordings in (('INVALID', DID_NOT_LOAD), ('KILLED', FAILED)):
+            for name, text in recordings.items():
+                with self.subTest(name):
+                    (self.dir / 'recording.txt').write_text(text, encoding='utf-8')
+                    for stream in ('stdout', 'stderr'):   # pytest writes to the first, Jest to the second, Vitest to both
+                        code, verdicts, out = self.check('', 'rule.js', ['5 ==> BROKEN'], 'fake.py', FAKE_STREAM=stream)
+                        self.assertEqual(verdicts, [expected], out)
+
+    def test_a_runner_that_failed_without_a_failed_test_proves_nothing(self):
+        for name in ('jest', 'vitest', 'pytest', 'unittest'):   # known by the name in the command
+            (self.dir / f'{name}.py').write_text(FAKE)
+        for expected, recordings in (('INVALID', NO_TEST_FAILED), ('KILLED', {
+            'jest': 'Tests:       1 failed, 1 passed, 2 total\n', 'vitest': '      Tests  \x1b[1m\x1b[31m1 failed\x1b[39m\x1b[22m (1)\n',
+            'pytest': 'FAILED tests/test_rule.py::test_limit - assert False\n', 'pytest, a fixture': 'ERROR tests/test_rule.py::test_limit - boom\n',
+            'unittest': 'Ran 1 test in 0.000s\n\nFAILED (failures=1)\n',
+        })):
+            for name, text in recordings.items():
+                with self.subTest(name, expected=expected):
+                    (self.dir / 'recording.txt').write_text(text, encoding='utf-8')
+                    code, verdicts, out = self.check('', 'rule.js', ['5 ==> BROKEN'], f'{name.split(",")[0]}.py')
+                    self.assertEqual(verdicts, [expected], out)
+
+    def test_a_check_in_setUpModule_counts_as_a_test(self):
+        (self.dir / 'test_rule.py').write_text(UNITTEST + '\n\ndef setUpModule():\n    assert rule.unguarded(1001)\n')
+        code, verdicts, out = self.check('test_rule', 'rule.py', ['n > 1000 ==> n > 1001'])
+        self.assertEqual((code, verdicts), (0, ['KILLED']), out)
+
+    def test_what_a_passing_run_prints_does_not_matter(self):
+        (self.dir / 'test_rule.py').write_text(UNITTEST.replace('def test_limit(self):', 'def test_limit(self):\n        print("ERROR collecting, No tests found")'))
+        self.assertEqual(self.check('test_rule', 'rule.py', ['n > 1000 ==> n > 1001'])[1], ['SURVIVED'])
+
+    def test_a_test_that_reads_stdin_does_not_eat_the_list(self):
+        (self.dir / 'test_rule.py').write_text(UNITTEST.replace(
+            'def test_limit(self):', 'def test_limit(self):\n        import subprocess, sys\n        subprocess.run([sys.executable, "-c", "import sys; sys.stdin.read()"])'))
+        self.assertEqual(self.check('test_rule', 'rule.py', ['n <= LIMIT ==> n < LIMIT'] * 2)[1], ['KILLED'] * 2)
+
+    def test_the_marks_can_be_set_for_another_runner(self):
+        (self.dir / 'recording.txt').write_text('could not load the crate [E0425]\n')
+        self.assertEqual(self.check('', 'rule.js', ['5 ==> BROKEN'], 'fake.py')[1], ['KILLED'])
+        self.assertEqual(self.check('', 'rule.js', ['5 ==> BROKEN'], 'fake.py', MUTATE_INVALID='crate [E0425]')[1], ['INVALID'], 'plain text, no pattern')
+        self.assertEqual(self.check('', 'rule.js', ['5 ==> BROKEN'], 'fake.py', MUTATE_NO_TESTS='crate [E0425]')[1], ['NO TESTS'])
+
+    def test_a_second_run_in_the_same_checkout_is_refused(self):
+        (self.dir / '.git').mkdir()
+        (self.dir / 'package').mkdir()
+        (self.dir / 'package/rule.js').write_text('const LIMIT = 5;\n')
+        (self.dir / 'recording.txt').write_text('a test failed\n')
+        first = self.start('', 'rule.js', 'fake.py', FAKE_SLEEP='1')
+        first.stdin.write('5 ==> BROKEN\n')
+        first.stdin.close()
+        end = time.time() + 30
+        while not (self.dir / 'rule.js.mutate-orig').exists():
+            self.assertLess(time.time(), end)
+            time.sleep(0.02)
+        for file in ('rule.js', 'rule.py'):
+            code, verdicts, out = self.check('', file, ['5 ==> 6'], 'fake.py')
+            self.assertEqual((code, verdicts), (1, []))
+            self.assertIn('another mutation check is running', out)
+            self.assertNotIn('delete it', out, 'that backup belongs to the run at work')
+        run = subprocess.run([sys.executable, str(TOOL), '', 'rule.js'], cwd=self.dir / 'package', input='', capture_output=True, text=True)
+        self.assertIn('another mutation check is running', run.stderr, 'another package, the same checkout')
+        self.assertIn('KILLED', first.stdout.read())
+        first.stdout.close()
+        self.assertEqual(first.wait(timeout=30), 0)
+        self.unchanged('rule.js', 'const LIMIT = 5;\n')
+        self.assertEqual(self.check('', 'rule.js', ['5 ==> BROKEN'], 'fake.py')[0], 0, 'free again afterwards')
+
+    def test_a_run_that_is_stopped_puts_the_file_back(self):
+        (self.dir / 'recording.txt').write_text('a test failed\n')
+        for signum in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            with self.subTest(signum):
+                run = self.start('', 'rule.js', 'fake.py', FAKE_SLEEP='1')
+                run.stdin.write('5 ==> BROKEN\n')
+                run.stdin.close()
+                end = time.time() + 30
+                while 'BROKEN' not in (self.dir / 'rule.js').read_text():
+                    self.assertLess(time.time(), end)
+                    time.sleep(0.02)
+                run.send_signal(signum)
+                self.assertEqual(run.wait(timeout=30), 128 + signum)
+                run.stdout.close()
+                self.unchanged('rule.js', 'const LIMIT = 5;\n')
+
+    def test_a_backup_of_a_run_that_died_stops_the_next_one(self):
+        (self.dir / 'rule.py.mutate-orig').write_text(RULE)
+        code, verdicts, out = self.check('test_rule', 'rule.py', ['n <= LIMIT ==> n < LIMIT'])
+        self.assertEqual((code, verdicts), (1, []))
+        self.assertIn('an earlier run did not finish', out)
+
+
+if __name__ == '__main__':
+    unittest.main()

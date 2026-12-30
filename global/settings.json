@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "ask": [
+      "Bash(git push *)",
+      "Bash(git -* push)",
+      "Bash(git -* push *)",
+      "Bash(git subtree push *)",
+      "Bash(bash -*c *git*push*)",
+      "Bash(sh -*c *git*push*)",
+      "Bash(eval *git*push*)",
+      "PowerShell(git push *)",
+      "PowerShell(git -* push)",
+      "PowerShell(git -* push *)",
+      "PowerShell(git subtree push *)"
+    ]
+  }
+}

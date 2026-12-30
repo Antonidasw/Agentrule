@@ -26,8 +26,9 @@ Write your whole report in Markdown to standard output: the PRIOR verification t
 
 For the first layer there is no PRIOR: drop item 2.
 
-**Gemini (agy) only:** add "You have no shell tool: read files with your file tool only. A shell call ends the review
-with no output." Keep the prompt small; agy headless denies the shell.
+**DeepSeek, Kimi and Gemini:** add "You have no shell tool: read files with your file tools only; the history is in
+_review/COMMITS.txt and _review/RANGE.diff." The runner blocks every other tool of the first two; agy headless denies
+the shell. **Gemini** also needs "A shell call ends the review with no output." and a small prompt.
 
 **Codex only:** the prompt can be one paragraph ("Read _review/BRIEF.md first, …"); Codex reads the rest itself.
 
