@@ -221,7 +221,7 @@ After a change, report what was run and what was not:
 
 **Every code change goes through review.** The method and checklists are in `docs/whatif.md`; scripts and usage in `docs/reviews/tools/README.md`.
 
-**The unit of review** is a step (or the batch before a push): all its commits are reviewed together as one range, not each commit on its own. Commits that only change tests or docs join the next review's range; changes to the rules (L0 `RULE*`, `AGENTS*`, `CLAUDE.md`, `{{CODE_RULES_FILE}}`, `.claude/**`; L1 `docs/whatif*`, `docs/commit-style*`, `docs/reviews/templates/**`, `docs/reviews/tools/**`) are read by {{OWNER}} before they are pushed.
+**The unit of review** is a step (or the batch before a push): all its commits are reviewed together as one range, not each commit on its own. Commits that only change tests or docs join the next review's range; changes to the rules (L0 `RULE*`, `AGENTS*`, `CLAUDE.md`, `{{CODE_RULES_FILE}}`, `.claude/**`; L1 `docs/whatif*`, `docs/commit-style*`, `docs/reviews/templates/**`, `docs/reviews/tools/**`) are read by {{OWNER}} before they are pushed (the backup in section 18 excepted).
 
 1. **Order** (one layer after another, cheapest first): {{REVIEW_LAYERS}}. Fix and commit what is true after each layer before the next; a fix goes back as a small delta round to the layer that must confirm it.
 2. **Run it, don't ask**: review is routine and needs no permission each time, as long as {{OWNER}} has cleared the layers' providers (section 15). The repository's main Claude session runs the pipeline; changes written by an external AI are handed to it for review. The author's model never reviews its own change: the next layer in the pipeline covers that layer, and the record says so. The one exception is the independent tester (人间清醒阿哥): it may run on the author's model, because it starts with a fresh context and judges by what it runs itself; it never stands in for a model layer. **The models are {{OWNER}}'s choice; when a quota runs out, never swap models on your own** — stop, say so and wait; {{OWNER}} also decides the stand-in model and when to switch back.
@@ -242,8 +242,9 @@ After a change, report what was run and what was not:
 - Commit messages follow `docs/commit-style.md`: subject `<scope>: <outcome>`, 2–4 bullets, one line of zones and checks, an attribution line naming the model that actually ran; no review transcripts.
 - `{{CHECK_CMD}}` must exit 0 before a commit; never chain a failing check and a commit with `;`.
 - **Never push on your own**: the remote is {{REMOTE}}; every batch needs {{OWNER}}'s own word "{{PUSH_WORD}}". No merging, releasing or deploying unless {{OWNER}} says so.
+- **One exception: a session whose machine is thrown away** (a cloud session) can lose every commit it has not pushed. It may push its own new branch after each commit without asking, as a backup: never the default branch, a branch that deploys (a preview of its own does not count) or a branch someone else works on; no force-push, no PR, no merge. The batch still waits for its review and for "{{PUSH_WORD}}" before it goes anywhere else, and the delivery names the branch.
 - Never rewrite pushed history; confirm before commands that rewrite the working tree (`reset --hard`, `checkout -- .`, `clean`).
-- **One writing session, one worktree, one branch.** A session that changes files works in its own `git worktree`, on its own branch, unless {{OWNER}} says it is the only one in this checkout; two sessions in one checkout commit each other's half-done changes. Never run a mutation check in a checkout someone else is using: the rule broken on purpose ends up in their tests or their commit.
+- **One writing session, one worktree, one branch.** A session that changes files works in its own `git worktree` (a cloud session's own clone counts as one), on its own branch, unless {{OWNER}} says it is the only one in this checkout; two sessions in one checkout commit each other's half-done changes. Never run a mutation check in a checkout someone else is using: the rule broken on purpose ends up in their tests or their commit.
 
 ## 19. Delivery format
 
@@ -266,7 +267,7 @@ Never reply only "done".
 - Deciding business rules on the client; config values are for hint text only.
 - Changing production APIs, app id, certificates, push or deployment configuration without two confirmations.
 - Changing the structure of data on disk or of the database without stating compatibility.
-- Pushing, merging, releasing or deploying without {{OWNER}}'s agreement.
+- Pushing (except a cloud session's own branch, section 18), merging, releasing or deploying without {{OWNER}}'s agreement.
 - Getting round a tool's question or refusal by another way: a shell command or a script instead of the edit tool, an alias for a blocked command. Ask {{OWNER}} instead.
 - [PROJECT FILL-IN, optional] Project-specific prohibitions.
 

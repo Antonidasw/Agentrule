@@ -71,10 +71,12 @@ Ask your agent to do this:
    more without that variable.
 6. When the other files are filled in, copy `template/.claude/settings.json` too, with a line added for each further L0
    path of the project: see "Settings for Claude Code" below. Copied earlier, it asks about every edit of steps 2 to 4.
-7. The rule files are L0: the owner reads the adoption commit before it is pushed.
+7. The rule files are L0: the owner reads the adoption commit before it is pushed (a cloud session may first push it to
+   its own new branch as a backup, RULE §18).
 8. On each of the owner's machines, merge `global/settings.json` into `~/.claude/settings.json`: see the same section.
 9. Optional: copy `agents/*.md` (or `agents/zh/*.md`) to `~/.claude/agents/`, and `global/CLAUDE.team.md` (or the
-   `.ZH` one) into `~/.claude/CLAUDE.md` as a section.
+   `.ZH` one) into `~/.claude/CLAUDE.md` as a section. For cloud sessions, which see nothing in `~/.claude/`, commit the
+   role files to the project's `.claude/agents/` and the section as `.claude/rules/ai-team.md`.
 
 The runner scripts need the model CLIs you choose: `crush` 0.105 or newer for DeepSeek and Kimi, with the API keys in
 `~/.config/deepseek/key` and `~/.config/kimi/key`; `agy` for Gemini and `codex` for Codex, each signed in beforehand.
@@ -111,6 +113,10 @@ config; `~/.claude/settings.json` on the owner's machines makes it ask before ev
   `.claude/settings.local.json`.
 - **Where nobody can answer,** such an edit or push does not happen: `claude -p` is refused it, even with
   `--allowedTools`, and still exits 0; a cloud session waits.
+- **In the cloud** `~/.claude/` is not there. For the push that is on purpose: the question would hold up the backup of
+  RULE §18. The project's file applies only in a session with a single repository, never in a thread of a claude.ai
+  project. So have the Git server refuse direct pushes to the default branch, the owner's too: a cloud session pushes
+  with the owner's access, and GitHub's branch protection lets admins through by default.
 
 ## Keeping it alive
 

@@ -59,10 +59,11 @@ AI 会话写代码，一条由不同模型组成的流水线一层接一层地�
    `PYTHONDONTWRITEBYTECODE=1`；在它里面验证 Python 工具后，去掉这个变量再验一次。
 6. 别的文件都填好以后，再复制 `template/.claude/settings.json`，并给项目其余的每个 L0 路径加一行：见下面「给 Claude Code 的设置」。
    复制早了，第 2 到 4 步的每次编辑都会先问。
-7. 规则文件属于 L0：落地的那个提交给负责人看过再推。
+7. 规则文件属于 L0：落地的那个提交给负责人看过再推（云端会话可以先推到自己新建的分支当备份，见 RULE §18）。
 8. 在负责人的每台电脑上，把 `global/settings.json` 合并进 `~/.claude/settings.json`：见同一节。
 9. 可选：把 `agents/*.md`（或 `agents/zh/*.md`）复制到 `~/.claude/agents/`；把 `global/CLAUDE.team.md`（或 `.ZH` 版）作为
-   一节放进 `~/.claude/CLAUDE.md`。
+   一节放进 `~/.claude/CLAUDE.md`。云端会话读不到 `~/.claude/` 里的任何东西：要给它用，就把角色文件提交到项目的
+   `.claude/agents/`，把那一节提交成 `.claude/rules/ai-team.md`。
 
 审查脚本需要你选用的模型命令行工具：DeepSeek 和 Kimi 用 `crush` 0.105 或更新的版本，API key 放在 `~/.config/deepseek/key` 和
 `~/.config/kimi/key`；Gemini 用 `agy`，Codex 用 `codex`，都要先登录好。
@@ -96,6 +97,9 @@ AI 会话写代码，一条由不同模型组成的流水线一层接一层地�
 - **在 auto 模式里试一次**（Manual 模式本来就会问）：改一下 `RULE.md` 必须先问，`git push --dry-run` 也必须先问。
 - **项目的这个文件要提交。** `.gitignore` 里不能写整个 `.claude/`，只写 `.claude/worktrees/` 和 `.claude/settings.local.json`。
 - **没人能回答的地方，** 这样的编辑或推送就做不成：`claude -p` 会被拒绝，加了 `--allowedTools` 也一样，而退出码仍是 0；云端会话会停下来等。
+- **在云端，** 没有 `~/.claude/`。对推送来说这是有意的：那个询问会卡住 RULE §18 允许的备份。项目里的文件只在单仓库的会话里生效，在
+  claude.ai 项目的线程里不生效。所以要让 Git 服务器拒绝直接推送到仓库的默认分支，负责人自己的也拒绝：云端会话用的是负责人的权限，
+  而 GitHub 的分支保护默认放行管理员。
 
 ## 维护
 
