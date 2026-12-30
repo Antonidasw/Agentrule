@@ -239,6 +239,7 @@ After a change, report what was run and what was not:
 - `{{CHECK_CMD}}` must exit 0 before a commit; never chain a failing check and a commit with `;`.
 - **Never push on your own**: the remote is {{REMOTE}}; every batch needs {{OWNER}}'s own word "{{PUSH_WORD}}". No merging, releasing or deploying unless {{OWNER}} says so.
 - Never rewrite pushed history; confirm before commands that rewrite the working tree (`reset --hard`, `checkout -- .`, `clean`).
+- **One writing session, one worktree, one branch.** A session that changes files works in its own `git worktree`, on its own branch, unless {{OWNER}} says it is the only one in this checkout; two sessions in one checkout commit each other's half-done changes. Never run a mutation check in a checkout someone else is using: the rule broken on purpose ends up in their tests or their commit.
 
 ## 19. Delivery format
 
