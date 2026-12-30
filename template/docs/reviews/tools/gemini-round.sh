@@ -6,6 +6,7 @@
 # Exit 0: gemini.out is a finished review of <tip-commit>. Otherwise exit 1. The last line of gemini.status says which, and why.
 set -uo pipefail
 unset $(git rev-parse --local-env-vars | grep -v CONFIG)   # a git hook sets them for its own checkout: here they would name the wrong commit
+export GIT_CONFIG_PARAMETERS="'core.hooksPath=/dev/null'"   # git hooks can be files of the reviewed commit: none runs here, nor when the CLI calls git
 S="$(cd "$1" && pwd)" || exit 1; TIP="$2"; R="$(git rev-parse --show-toplevel)"; W="$S/wt-gemini"
 export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
 mkdir "$S/gemini.lock" || { echo "another gemini round is running in $S (if not: rmdir $S/gemini.lock)"; exit 1; }
@@ -18,7 +19,8 @@ rm -f "$S/gemini.done"; echo "start $(date '+%H:%M:%S')" > "$S/gemini.status"
 git -C "$R" worktree remove --force "$W" 2>/dev/null   # finds it through links too, and when its folder is already gone
 git -C "$R" worktree add -q --detach "$W" "$TIP" || no_review "git could not check out $TIP in $W"
 AT="$(git -C "$W" rev-parse HEAD)"
-rm -rf "${W:?}/_review"   # the commit may bring one, even as a link to somewhere else
+# The commit's own config for this tool could run commands here, and its _review could be a link to somewhere else.
+for f in _review .agents .agent _agents _agent .gemini; do [ ! -e "$W/$f" ] || echo "taken out of the worktree: $f" >> "$S/gemini.status"; rm -rf "${W:?}/$f"; done
 mkdir "$W/_review" && sed "s/<TIP>/$AT/g" "$S/BRIEF.md" > "$W/_review/BRIEF.md" || no_review "could not write $W/_review"
 [ -f "$S/PLAN.md" ] && cp "$S/PLAN.md" "$W/_review/PLAN.md"
 [ -d "$S/extra" ] && cp -R "$S/extra/." "$W/_review/"

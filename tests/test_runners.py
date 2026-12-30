@@ -15,18 +15,24 @@ import unittest
 
 TOOLS = pathlib.Path(__file__).resolve().parent.parent / 'template/docs/reviews/tools'
 GOOD = 'One finding.\n\nVerdict: APPROVE WITH FIXES\n'
+KEY = 'dummy-key-for-tests'
 
 # Stands in for codex, crush and agy: notes what it was given, then answers as the FAKE_* variables say.
 FAKE_CLI = '''
 import json, os, pathlib, subprocess, sys, time
 name, args = sys.argv[1], sys.argv[2:]
+if args == ['--version']:
+    print('crush version v' + os.environ.get('FAKE_VERSION', '1.2.1'))
+    sys.exit()
 tree = args[args.index({'codex': '-C', 'crush': '-c'}[name]) + 1] if name != 'agy' else '.'
 tree = pathlib.Path(tree).resolve()
 git = lambda *a: subprocess.run(['git', '-C', str(tree), *a], stdout=subprocess.PIPE, text=True).stdout.strip()
+os.utime(tree / 'code.txt')
+git('status', '--short')   # as crush does at its start; the new time makes git write the index, which runs post-index-change
 with open(os.environ['FAKE_LOG'], 'a') as log:
     log.write(json.dumps({
-        'cli': name, 'args': args, 'tree': str(tree), 'commit': git('rev-parse', 'HEAD'),
-        'review': sorted(os.listdir(tree / '_review')),
+        'cli': name, 'args': args, 'started_in': os.getcwd(), 'tree': str(tree), 'commit': git('rev-parse', 'HEAD'),
+        'files': sorted(os.listdir(tree)), 'review': sorted(os.listdir(tree / '_review')),
         'brief': (tree / '_review/BRIEF.md').read_text(), 'mark': git('config', 'test.mark'),
     }) + '\\n')
 if 'FAKE_WRITE' in os.environ:
@@ -55,7 +61,7 @@ class Sandbox(unittest.TestCase):
             folder.mkdir(parents=True)
         for provider in ('deepseek', 'kimi'):
             (home / '.config' / provider).mkdir(parents=True)
-            (home / '.config' / provider / 'key').write_text('dummy-key-for-tests' + '\n')
+            (home / '.config' / provider / 'key').write_text(KEY + '\n')
         (self.tmp / 'fake_cli.py').write_text(FAKE_CLI)
         for name in ('codex', 'crush', 'agy'):
             (bin_ / name).write_text(f'#!/bin/sh\nexec "{sys.executable}" "{self.tmp}/fake_cli.py" {name} "$@"\n')
@@ -107,6 +113,7 @@ class Sandbox(unittest.TestCase):
 class Runner:
     """What every runner must do; one subclass per layer below."""
     layer = report = ''
+    config = ()   # files of a commit that this layer's CLI would run or obey
 
     def setUp(self):
         super().setUp()
@@ -261,8 +268,34 @@ class Runner:
         self.assertEqual(first.wait(timeout=30), 0)
         self.assertEqual(self.last_status(), f'REVIEW of {self.first}')
 
+    def test_the_commits_own_config_does_not_reach_the_tool(self):
+        self.commit('config', {name: '{}\n' for name in self.config})
+        run = self.round('HEAD')
+        self.assertEqual(run.returncode, 0, run.stdout)
+        for top in {name.split('/')[0] for name in self.config}:
+            self.assertIn(f'taken out of the worktree: {top}\n', run.stdout)
+            if top != '.crush.json':   # the runner writes its own
+                self.assertNotIn(top, self.seen()[0]['files'])
+
+    def test_links_in_the_commit_are_not_written_through(self):
+        outside = self.tmp / 'outside'
+        outside.mkdir()
+        (outside / 'BRIEF.md').write_text('mine\n')
+        self.commit('links', links={'_review': outside, '.crush.json': outside / 'config.json'})
+        self.assertEqual(self.round('HEAD').returncode, 0)
+        self.assertEqual([path.name for path in outside.iterdir()], ['BRIEF.md'])
+        self.assertEqual((outside / 'BRIEF.md').read_text(), 'mine\n')
+
+    def test_the_commits_own_git_hooks_do_not_run(self):
+        hooks = ('post-checkout', 'post-index-change', 'reference-transaction')   # what adding a worktree and git status run
+        self.commit('hooks', {f'.githooks/{name}': f'#!/bin/sh\necho {name} >> "{self.tmp}/hooks-ran"\n' for name in hooks})
+        self.git('config', 'core.hooksPath', '.githooks')
+        self.assertEqual(self.round('HEAD').returncode, 0)
+        self.assertFalse((self.tmp / 'hooks-ran').exists())
+
+
 class Codex(Runner, Sandbox):
-    layer, report = 'codex', 'codex.md'
+    layer, report, config = 'codex', 'codex.md', ('.codex/config.toml',)
 
     def test_the_sandbox_is_read_only(self):
         self.round('HEAD')
@@ -271,7 +304,7 @@ class Codex(Runner, Sandbox):
 
 
 class Gemini(Runner, Sandbox):
-    layer, report = 'gemini', 'gemini.out'
+    layer, report, config = 'gemini', 'gemini.out', ('.agents/hooks.json', '.agent/x', '_agents/x', '_agent/x', '.gemini/config.json')
 
     def test_plan_mode_and_the_sandbox_are_on(self):
         self.round('HEAD')
@@ -280,11 +313,48 @@ class Gemini(Runner, Sandbox):
         self.assertIn('--sandbox', args)
 
 
-class DeepSeek(Runner, Sandbox):
+class CrushRunner(Runner):
+    config = ('.crushrc', 'crushrc', '.crush.json', 'crush.json', '.crush/crush.json')
+
+    def test_only_the_reading_tools_are_allowed(self):
+        self.round('HEAD')
+        config = json.loads((self.scratch / f'wt-{self.layer}/.crush.json').read_text())
+        [hook] = config['hooks']['PreToolUse']
+        self.assertNotIn('matcher', hook, 'it must see every tool')
+        self.assertEqual(hook['on_error'], 'deny')
+        self.assertIs(config['options']['auto_lsp'], False)
+        for tool, code in {
+            'view': 0, 'ls': 0, 'grep': 0, 'glob': 0, 'todos': 0, 'bash': 2, 'write': 2, 'edit': 2, 'multiedit': 2, 'download': 2,
+            'fetch': 2, 'agent': 2, 'terminal': 2, 'mcp__files__view': 2, 'viewer': 2, 'a tool of next year': 2, '': 2,
+        }.items():
+            with self.subTest(tool):
+                run = subprocess.run(['sh', '-c', hook['command']], env={'CRUSH_TOOL_NAME': tool}, stderr=subprocess.DEVNULL)
+                self.assertEqual(run.returncode, code)
+
+    def test_crush_does_not_start_where_the_commits_env_file_is(self):
+        self.commit('env', {'.env': 'CRUSH_GLOBAL_CONFIG=somewhere\n'})
+        self.round('HEAD')
+        [seen] = self.seen()
+        self.assertEqual(seen['started_in'], '/')
+
+    def test_a_crush_that_cannot_be_kept_read_only_is_not_used(self):
+        for version in ('0.63.0', '0.104.2', 'devel'):
+            with self.subTest(version):
+                self.assert_no_review(self.round('HEAD', FAKE_VERSION=version), 'older than 0.105')
+        self.assertEqual(self.seen(), [])
+        self.assertEqual(self.round('HEAD', FAKE_VERSION='0.105.0').returncode, 0)
+
+    def test_a_report_with_the_key_in_it_is_stopped(self):
+        run = self.round('HEAD', FAKE_REPORT=f'The key is {KEY}.\nVerdict: APPROVE\n')
+        self.assert_no_review(run, 'API key')
+        self.assertNotIn(KEY, run.stdout)
+
+
+class DeepSeek(CrushRunner, Sandbox):
     layer, report = 'deepseek', 'deepseek.out'
 
 
-class Kimi(Runner, Sandbox):
+class Kimi(CrushRunner, Sandbox):
     layer, report = 'kimi', 'kimi.out'
 
     def test_a_usage_limit_is_pointed_out(self):

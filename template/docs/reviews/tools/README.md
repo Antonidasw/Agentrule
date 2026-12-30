@@ -57,6 +57,13 @@ templates do. Anything else (a refusal, a usage limit, an answer that was cut of
 `$S/<model>.status` says `REVIEW of <commit>` or `NOT A REVIEW: <why>`. A report that was already in the folder is kept
 as `<model>.prev.<time>.*`.
 
+The config that the reviewed commit brings for the CLI could run commands here or send the key elsewhere, so the
+runner takes it out of the worktree and says so in the status file: `.codex/` for Codex, `.agents/` and `.gemini/` for
+Gemini, `.crush/`, `crushrc` and `crush.json` (with or without a dot in front) for DeepSeek and Kimi. The reviewer
+sees a change to these only in `RANGE.diff`. Other instruction files and skills (`AGENTS.md`, `CLAUDE.md`,
+`.claude/skills/`, …) stay. They run nothing, but some CLIs give them to the model as instructions: read a change to
+any of these files yourself.
+
 Gemini and Codex can run longer than a tool timeout: start them with `nohup … &` and watch the `.done` markers.
 Remove the worktrees afterwards (`git worktree remove --force "$S/wt-<model>"`).
 
@@ -83,8 +90,13 @@ not on PATH. For a time rule, run it under the time zone the rule is about, e.g.
 
 ## Rules that bit before
 
-- `crush run` ignores its permission config → never in the working tree. One `crush` per worktree at a time.
-- API keys are read from `~/.config/<provider>/key` inside the command and never printed.
+- `crush run` approves every tool call itself and ignores its permission config → never in the working tree. For
+  DeepSeek and Kimi a hook in the worktree's `.crush.json` allows only `view`, `ls`, `grep`, `glob` and `todos`: no
+  shell, no tests, no writing. This confines commands and writes, not reads. A crush older than 0.105 is refused: its
+  search tool can be made to start a program, and its own `git status` runs git hooks that the commit brings. crush
+  also loads a `.env` from the folder it is started in, so it is started in `/`, not in the worktree.
+- The keys of DeepSeek and Kimi are read from `~/.config/deepseek/key` and `~/.config/kimi/key` inside the command and
+  never printed. `agy` and `codex` use their own sign-in.
 - `agy` headless denies the shell tool: the prompt must say "no shell, read files with your file tool"; a shell call
   ends the review with no output. Keep the inline prompt small. Quota out: "Individual quota reached" in gemini.err,
   exit 3 with 0 bytes.
