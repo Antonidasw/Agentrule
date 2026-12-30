@@ -20,6 +20,9 @@ The model layers each run in their own throwaway worktree, read-only, with the s
 **The models are the owner's choice.** When a quota runs out, do not swap one model for another: say so and wait.
 Which model stands in, and when to switch back, is also the owner's call.
 
+**A layer sends what it reads to the model's provider.** Run only layers whose provider the owner has cleared for this
+repository (`RULE.md` §15).
+
 ## Running a code review (one layer after another)
 
 Layer 0 (阿哥) first. Then each model layer on its own, **one after another**: each in a new scratch folder, at the

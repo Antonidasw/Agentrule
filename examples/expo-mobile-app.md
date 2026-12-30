@@ -33,6 +33,10 @@ A made-up project to show what the placeholders and zones look like once filled.
 - **L2:** a module's `screens/**` and `components/**`, route re-export files, new strings in every language at once,
   new tests, other docs.
 
+## Cleared review providers (RULE §15)
+
+DeepSeek, Google, Moonshot and OpenAI, cleared by Sam on 2026-12-01.
+
 ## Steps (RULE §5)
 
 | Step | Content |

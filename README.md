@@ -57,7 +57,8 @@ Ask your agent to do this:
 2. Replace the placeholders (table below) and write every `[PROJECT FILL-IN]` passage (`【项目填写】` in the `.ZH`
    files) for the project; delete the markers and the template notes at the top of each file. Where a section does not apply, keep its heading and write
    "Not applicable: reason". **Never drop or renumber a section** (briefs cite sections by number). In `whatif.md`,
-   mark items that do not apply as N/A rather than deleting them; only unused platform subsections of §7 may go.
+   mark items that do not apply as N/A rather than deleting them; only unused platform subsections of §7 may go. Which
+   providers may receive the source code (RULE §15) is for the owner to say, before the first review.
 3. Change an English file and its `.ZH` parallel in the same commit, or delete the `.ZH` files if nobody needs them
    (then remove every mention of `.ZH` from the English files: `grep -rn '\.ZH' .`).
 4. Put the line `@AGENTS.md` into the `CLAUDE.md` in the project root, on a line of its own and not in backticks
