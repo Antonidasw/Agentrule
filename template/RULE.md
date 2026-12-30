@@ -49,7 +49,8 @@ Not to be edited, deleted, renamed or refactored without {{OWNER}}'s explicit co
 - Dependency and build config (`package.json`, lockfile, compiler / lint / test config, toolchain version files)
 - Generated-output folders, any `.env*`, deployment and signing config
 - External contract files (add a new dated file for a new version, never overwrite)
-- **The rules themselves**: `RULE.md`, `RULE.ZH.md`, `AGENTS.md`, `AGENTS.ZH.md`, `{{CODE_RULES_FILE}}`, `.claude/**`
+- **The rules themselves**: `RULE.md`, `RULE.ZH.md`, `AGENTS.md`, `AGENTS.ZH.md`, `CLAUDE.md`, `{{CODE_RULES_FILE}}`, `.claude/**`
+- **Files that make a tool run something by itself** (creating one counts as changing it): `.mcp.json`, `.codex/**`, `.agents/**`, `.cursor/**`, `.gemini/**`, `.crush*`, `crush.json`, `crushrc`, `.vscode/**`, `.devcontainer*`; CI (`.github/**`, `.gitlab-ci.yml`, …); git hooks (`.husky/**`, `.githooks/**`, `.pre-commit-config.yaml`, …)
 - Root configs created later
 - Logic for sign-in, sign-out, tokens, refresh, push registration, forced update, and release builds refusing mock mode
 
@@ -78,6 +79,7 @@ Not to be edited, deleted, renamed or refactored without {{OWNER}}'s explicit co
 2. **Nothing "while I'm here"**: no incidental changes to the network layer, session, cache, dependencies, native or deployment config; no repo-wide formatting.
 3. **No splitting to dodge**: an L0/L1 change is not split into small commits to look low-risk.
 4. **Unsure means L0.**
+5. **The zone counts, whether or not a tool asks.** `.claude/settings.json` makes Claude Code ask before its edit tools change the rule files and the files that make a tool run something. It covers only the folder the session runs in, not a worktree beside it, and no shell commands (`sed -i`, `cp`, a script); other AIs may ignore it. No question does not mean yes.
 
 ## 5. Confirmation levels
 
@@ -217,7 +219,7 @@ After a change, report what was run and what was not:
 
 **Every code change goes through review.** The method and checklists are in `docs/whatif.md`; scripts and usage in `docs/reviews/tools/README.md`.
 
-**The unit of review** is a step (or the batch before a push): all its commits are reviewed together as one range, not each commit on its own. Commits that only change tests or docs join the next review's range; changes to the rules (L0 `RULE*`, `AGENTS*`, `{{CODE_RULES_FILE}}`; L1 `docs/whatif*`, `docs/commit-style*`, `docs/reviews/templates/**`, `docs/reviews/tools/**`) are read by {{OWNER}} before they are pushed.
+**The unit of review** is a step (or the batch before a push): all its commits are reviewed together as one range, not each commit on its own. Commits that only change tests or docs join the next review's range; changes to the rules (L0 `RULE*`, `AGENTS*`, `CLAUDE.md`, `{{CODE_RULES_FILE}}`, `.claude/**`; L1 `docs/whatif*`, `docs/commit-style*`, `docs/reviews/templates/**`, `docs/reviews/tools/**`) are read by {{OWNER}} before they are pushed.
 
 1. **Order** (one layer after another, cheapest first): {{REVIEW_LAYERS}}. Fix and commit what is true after each layer before the next; a fix goes back as a small delta round to the layer that must confirm it.
 2. **Run it, don't ask**: review is routine and needs no permission each time. The repository's main Claude session runs the pipeline; changes written by an external AI are handed to it for review. The author's model never reviews its own change: the next layer in the pipeline covers that layer, and the record says so. **The models are {{OWNER}}'s choice; when a quota runs out, never swap models on your own** — stop, say so and wait; {{OWNER}} also decides the stand-in model and when to switch back.
@@ -263,6 +265,7 @@ Never reply only "done".
 - Changing production APIs, app id, certificates, push or deployment configuration without two confirmations.
 - Changing the structure of data on disk or of the database without stating compatibility.
 - Pushing, merging, releasing or deploying without {{OWNER}}'s agreement.
+- Getting round a tool's question or refusal by another way: a shell command or a script instead of the edit tool, an alias for a blocked command. Ask {{OWNER}} instead.
 - [PROJECT FILL-IN, optional] Project-specific prohibitions.
 
 ## 21. Question templates

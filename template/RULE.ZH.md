@@ -49,7 +49,8 @@ AI 不得直接大范围改代码。每次开始前必须：
 - 依赖与构建配置（`package.json`、lockfile、编译器 / lint / 测试配置、工具链版本文件）
 - 生成物目录、任何 `.env*`、部署与签名配置
 - 外部契约文件（新版本加新的带日期文件，永不覆盖）
-- **本规则体系本身**：`RULE.md`、`RULE.ZH.md`、`AGENTS.md`、`AGENTS.ZH.md`、`{{CODE_RULES_FILE}}`、`.claude/**`
+- **本规则体系本身**：`RULE.md`、`RULE.ZH.md`、`AGENTS.md`、`AGENTS.ZH.md`、`CLAUDE.md`、`{{CODE_RULES_FILE}}`、`.claude/**`
+- **会让工具自己跑东西的文件**（新建也算改动）：`.mcp.json`、`.codex/**`、`.agents/**`、`.cursor/**`、`.gemini/**`、`.crush*`、`crush.json`、`crushrc`、`.vscode/**`、`.devcontainer*`；CI（`.github/**`、`.gitlab-ci.yml`……）；git hook（`.husky/**`、`.githooks/**`、`.pre-commit-config.yaml`……）
 - 以后新建的根目录配置文件
 - 跟登录、登出、token、刷新、推送注册、版本强更、mock 模式在正式版里拒绝启动相关的逻辑
 
@@ -78,6 +79,7 @@ AI 不得直接大范围改代码。每次开始前必须：
 2. **禁止顺手**：禁止「顺便」改网络层、会话、缓存、依赖、原生或部署配置，禁止全仓格式化。
 3. **禁止拆单绕过**：不得把一次 L0/L1 改动拆成几个小提交假装低风险。
 4. **不确定当 L0**。
+5. **工具问不问，圈层都算数。** `.claude/settings.json` 让 Claude Code 的编辑工具在改规则文件和会让工具自己跑东西的文件之前先问一声。它只管会话所在的目录，管不到旁边的 worktree，也看不到 shell 命令（`sed -i`、`cp`、脚本）；别的 AI 也可能不理会它。没有弹出询问，不等于得到了同意。
 
 ## 5. 确认等级
 
@@ -217,7 +219,7 @@ AI 不得直接大范围改代码。每次开始前必须：
 
 **每一次代码改动都要走审查。** 审查方法与检查清单见 `docs/whatif.md`；脚本与用法见 `docs/reviews/tools/README.md`。
 
-**审查的单位**是一步（或推送前的一批改动），把这一批的所有提交作为一个 range 审，不是每个提交审一遍。只改测试或只改文档的提交，并入下一轮审查的 range；规则文件（L0 的 `RULE*`、`AGENTS*`、`{{CODE_RULES_FILE}}`，L1 的 `docs/whatif*`、`docs/commit-style*`、`docs/reviews/templates/**`、`docs/reviews/tools/**`）的改动由 {{OWNER}} 看过再推。
+**审查的单位**是一步（或推送前的一批改动），把这一批的所有提交作为一个 range 审，不是每个提交审一遍。只改测试或只改文档的提交，并入下一轮审查的 range；规则文件（L0 的 `RULE*`、`AGENTS*`、`CLAUDE.md`、`{{CODE_RULES_FILE}}`、`.claude/**`，L1 的 `docs/whatif*`、`docs/commit-style*`、`docs/reviews/templates/**`、`docs/reviews/tools/**`）的改动由 {{OWNER}} 看过再推。
 
 1. **顺序**（一层接一层，便宜的在前）：{{REVIEW_LAYERS}}。每层成立的问题修完、提交，再进下一层；修复以「小增量」回到需要确认的那一层。
 2. **自己跑，不用问**：审查是例行步骤，不必每次征求同意。流水线由本仓库的 Claude 主会话跑；外部 AI 写的改动，交给它来审。作者用的模型不审自己的改动：那一层由流水线里的下一层兼任，并在记录里写明。**模型由 {{OWNER}} 指定，配额用完时不得自行换模型**，停下说明并等待；替补模型和换回的时间也由 {{OWNER}} 定。
@@ -263,6 +265,7 @@ AI 不得直接大范围改代码。每次开始前必须：
 - 修改生产接口、应用标识、证书、推送或部署配置而不走二次确认。
 - 未说明兼容性就改落盘数据或数据库的结构。
 - 未经 {{OWNER}} 同意推送、合并、发版、部署。
+- 绕过工具的询问或拒绝：用 shell 命令或脚本代替编辑工具，给被拦下的命令起别名。改为直接问 {{OWNER}}。
 - 【项目填写，可删】项目特有的禁止项。
 
 ## 21. 提问模板

@@ -25,6 +25,9 @@ and on conflict the English one wins.
 - **Commit message rules** that keep messages short and honest.
 - **Runner scripts** for DeepSeek, Gemini, Kimi and Codex, each in a throwaway read-only git worktree, and a mutation
   checker that knows Jest, pytest, Vitest and unittest and can be set up for any test command.
+- **Settings for Claude Code**: it asks before its edit tools change the rule files, CI or another tool's config, and,
+  once merged into your own settings, before every `git push`. A reminder, not a lock: a shell command such as `sed -i`
+  gets past the first, an alias past the second.
 - **Two role definitions** for Claude Code subagents: 人间清醒阿哥 (Clear-Eyed Brother, independent tester) and
   害虫控制强 (Pest Control Qiang, bug hunter), plus a team section for your global `~/.claude/CLAUDE.md`.
 
@@ -34,21 +37,23 @@ and on conflict the English one wins.
 |---|---|---|
 | `template/RULE.md` (+ `RULE.ZH.md`) | The full rules: zones, confirmations, code constraints, verification, §17 review and stopping rule, Git, delivery | project root |
 | `template/AGENTS.md` (+ `.ZH`) | Entry point for every AI (Claude Code reads it through `CLAUDE.md`, step 4) | project root |
+| `template/.claude/settings.json` | Claude Code asks before it edits rule files, CI and tool configs | `.claude/` |
 | `template/docs/whatif.md` (+ `.ZH`) | The reviewers' playbook | `docs/` |
 | `template/docs/commit-style.md` (+ `.ZH`) | Commit message rules | `docs/` |
 | `template/docs/reviews/tools/` | Runner scripts and the mutation checker (English only) | `docs/reviews/tools/` |
 | `template/docs/reviews/templates/` | Review brief, PRIOR (what each layer found and what was done), prompts (English only) | `docs/reviews/templates/` |
 | `agents/*.md` (Chinese: `agents/zh/`) | The two role definitions | `~/.claude/agents/` (pick one language) |
 | `global/CLAUDE.team.md` (+ `.ZH`) | Team roster and shared rules for roles | a section of `~/.claude/CLAUDE.md` |
+| `global/settings.json` | Claude Code asks before every `git push` | merged into `~/.claude/settings.json` |
 | `examples/expo-mobile-app.md` | What a filled-in project looks like | not copied |
-| `tests/` | Tests of the tools: `python3 -m unittest discover -s tests` | not copied |
+| `tests/` | Tests of the tools and the settings: `python3 -m unittest discover -s tests` | not copied |
 
 ## Adopting it in a project
 
 Ask your agent to do this:
 
-1. Copy the files under `template/` into the project root, keeping their paths. If a file of the same name exists,
-   stop and ask the owner.
+1. Copy the files under `template/` into the project root, keeping their paths; leave `.claude/settings.json` for step 6.
+   If a file of the same name exists, stop and ask the owner.
 2. Replace the placeholders (table below) and write every `[PROJECT FILL-IN]` passage (`【项目填写】` in the `.ZH`
    files) for the project; delete the markers and the template notes at the top of each file. Where a section does not apply, keep its heading and write
    "Not applicable: reason". **Never drop or renumber a section** (briefs cite sections by number). In `whatif.md`,
@@ -63,8 +68,11 @@ Ask your agent to do this:
 5. `chmod +x docs/reviews/tools/*`. If tests are not Jest, set `MUTATE_TEST_CMD` (see the header of
    `mutate-batch.py`). Claude Code sets `PYTHONDONTWRITEBYTECODE=1`; when you test a Python tool there, test it once
    more without that variable.
-6. The rule files are L0: the owner reads the adoption commit before it is pushed.
-7. Optional: copy `agents/*.md` (or `agents/zh/*.md`) to `~/.claude/agents/`, and `global/CLAUDE.team.md` (or the
+6. When the other files are filled in, copy `template/.claude/settings.json` too, with a line added for each further L0
+   path of the project: see "Settings for Claude Code" below. Copied earlier, it asks about every edit of steps 2 to 4.
+7. The rule files are L0: the owner reads the adoption commit before it is pushed.
+8. On each of the owner's machines, merge `global/settings.json` into `~/.claude/settings.json`: see the same section.
+9. Optional: copy `agents/*.md` (or `agents/zh/*.md`) to `~/.claude/agents/`, and `global/CLAUDE.team.md` (or the
    `.ZH` one) into `~/.claude/CLAUDE.md` as a section.
 
 The runner scripts need the model CLIs you choose: `crush` 0.105 or newer for DeepSeek and Kimi, with the API keys in
@@ -84,6 +92,24 @@ The runner scripts need the model CLIs you choose: `crush` 0.105 or newer for De
 | `{{REVIEW_LAYERS}}` | The review layers and models, in order | 人间清醒阿哥 → DeepSeek flash → Gemini 4 Neon xhigh → Codex `gpt-6.2-sol` |
 | `{{FINAL_LAYER}}` | The last layer (its confirmation rounds stop at three) | Codex |
 | `{{DEVICE_CHECKS_FILE}}` | Checks that need a real device or environment | `docs/device-verification.md` |
+
+### Settings for Claude Code
+
+`.claude/settings.json` in the project makes Claude Code ask before its edit tools change the rule files, CI or a tool's
+config; `~/.claude/settings.json` on the owner's machines makes it ask before every `git push`.
+
+- **Paths:** one line each, `"Edit(**/<path>)"`. For a name with square brackets write `*` (`user/*.tsx` for
+  `user/[id].tsx`), for `{a,b}` two lines. Written as they are, they never ask, and Claude Code may not say so.
+- **Commands** that merge, release or deploy get a line in the project's file too: `"Bash(gh pr merge *)"`, and the same
+  with `PowerShell` where someone works on Windows.
+- **Merging into a file that exists:** one `permissions` block with one `ask` list; of two, only the last counts. One
+  comment or stray comma switches the whole file off, other rules and hooks too. `claude doctor` names a file it cannot
+  read, but not a second block or list.
+- **Try it in auto mode** (Manual mode asks anyway): an edit of `RULE.md` has to ask, and so does `git push --dry-run`.
+- **Commit the project's file.** `.gitignore` must not list `.claude/` as a whole, only `.claude/worktrees/` and
+  `.claude/settings.local.json`.
+- **Where nobody can answer,** such an edit or push does not happen: `claude -p` is refused it, even with
+  `--allowedTools`, and still exits 0; a cloud session waits.
 
 ## Keeping it alive
 

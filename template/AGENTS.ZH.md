@@ -32,7 +32,7 @@
 
 ### L0 摘要（默认禁止）
 
-【项目填写】与 `RULE.ZH.md` §4.1 一致的路径清单，一段话写完。必须包含本规则体系本身（`RULE.md`、`RULE.ZH.md`、`AGENTS.md`、`AGENTS.ZH.md`、`{{CODE_RULES_FILE}}`、`.claude/**`）。
+【项目填写】与 `RULE.ZH.md` §4.1 一致的路径清单，一段话写完。必须包含本规则体系本身（`RULE.md`、`RULE.ZH.md`、`AGENTS.md`、`AGENTS.ZH.md`、`CLAUDE.md`、`{{CODE_RULES_FILE}}`、`.claude/**`）和会让工具自己跑东西的文件（`.mcp.json`、`.codex/**`、`.agents/**`、`.cursor/**`、CI 配置、git hook……）。
 
 ### L1 摘要（先确认）
 

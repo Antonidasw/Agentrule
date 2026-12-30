@@ -32,7 +32,7 @@ Before any code change: open this file, the matching rule file (all of it) and `
 
 ### L0 summary (forbidden by default)
 
-[PROJECT FILL-IN] The list of paths, matching `RULE.md` §4.1, in one paragraph. It must include the rule system itself (`RULE.md`, `RULE.ZH.md`, `AGENTS.md`, `AGENTS.ZH.md`, `{{CODE_RULES_FILE}}`, `.claude/**`).
+[PROJECT FILL-IN] The list of paths, matching `RULE.md` §4.1, in one paragraph. It must include the rule system itself (`RULE.md`, `RULE.ZH.md`, `AGENTS.md`, `AGENTS.ZH.md`, `CLAUDE.md`, `{{CODE_RULES_FILE}}`, `.claude/**`) and the files that make a tool run something by itself (`.mcp.json`, `.codex/**`, `.agents/**`, `.cursor/**`, CI config, git hooks, …).
 
 ### L1 summary (confirm first)
 

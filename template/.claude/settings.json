@@ -1,0 +1,36 @@
+{
+  "permissions": {
+    "ask": [
+      "Edit(**/RULE.md)",
+      "Edit(**/RULE.*.md)",
+      "Edit(**/AGENTS.md)",
+      "Edit(**/AGENTS.*.md)",
+      "Edit(**/CLAUDE.md)",
+      "Edit(**/CLAUDE.*.md)",
+      "Edit(**/.claude/settings*.json)",
+      "Edit(**/.claude/agents/**)",
+      "Edit(**/.claude/commands/**)",
+      "Edit(**/.claude/hooks/**)",
+      "Edit(**/.claude/output-styles/**)",
+      "Edit(**/.claude/rules/**)",
+      "Edit(**/.claude/skills/**)",
+      "Edit(**/.claude/workflows/**)",
+      "Edit(**/.mcp.json)",
+      "Edit(**/.codex/**)",
+      "Edit(**/.agents/**)",
+      "Edit(**/.cursor/**)",
+      "Edit(**/.gemini/**)",
+      "Edit(**/.crush*)",
+      "Edit(**/crush.json)",
+      "Edit(**/crushrc)",
+      "Edit(**/.vscode/**)",
+      "Edit(**/.devcontainer*)",
+      "Edit(**/.github/**)",
+      "Edit(**/.gitlab-ci.yml)",
+      "Edit(**/.husky/**)",
+      "Edit(**/.githooks/**)",
+      "Edit(**/.pre-commit-config.yaml)",
+      "Edit(**/.env*)"
+    ]
+  }
+}
