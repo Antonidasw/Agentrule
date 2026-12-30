@@ -93,6 +93,12 @@ The runner scripts need the model CLIs you choose: `crush` 0.105 or newer for De
 
 ## Changelog
 
+- 2026-12-30 — Review tools. The runners review the commit they are given (a second round in the same folder could read
+  the earlier one) and exit 1 with a reason when there is no finished review. DeepSeek and Kimi can only read files: no
+  shell, no tests; they need `crush` 0.105. Config and git hooks that a commit brings are kept away from the model CLIs.
+  `launch-round.sh` keeps a `PLAN.md` it finds and works on Linux. The mutation checker counts a mutation as killed only
+  when a test failed, also with pytest, Vitest and unittest, and refuses a second run in the same checkout. The tools
+  have tests. RULE §18: one writing session, one worktree.
 - 2026-12-07 — First public version: English authoritative with Chinese parallels; MIT licence; personal and company
   details removed; mutation checker fixed for Python's bytecode cache; review examples run layer by layer; RULE §10
   restores "a flag the contract has but the answer lacks counts as no"; "questions for the backend" limited to servers
