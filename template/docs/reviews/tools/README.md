@@ -70,9 +70,10 @@ Remove the worktrees afterwards (`git worktree remove --force "$S/wt-<model>"`).
 ## Design audits (all at once)
 
 For **design audits only**, the model layers may run in parallel: `docs/reviews/tools/launch-round.sh "$S" "$TIP" [plan-file]`
-(`LAYERS="deepseek kimi codex"` picks the runners). It fills a `<TIP>` placeholder in BRIEF.md, copies the plan to
-`$S/PLAN.md` and starts the runners with `nohup`. Re-review mode: the brief restates the previous round's findings
-with the author's claimed status and asks for a verification table first.
+(`LAYERS="deepseek kimi codex"` picks the runners). It checks that everything is there, copies the plan to
+`$S/PLAN.md` and starts the runners with `nohup`; a layer that stops at once is reported. It never
+deletes or overwrites a `PLAN.md` that is in `$S`: name that file as the plan, or move it away. Re-review mode: the brief restates the
+previous round's findings with the author's claimed status and asks for a verification table first.
 
 ## Where to stop
 
@@ -106,6 +107,5 @@ not on PATH. For a time rule, run it under the time zone the rule is about, e.g.
 - Kimi's usage limit shows as "usage limit" / "too many requests" in kimi.err, and the status file points to it; the
   round did not happen.
 - Terminals without a UTF-8 locale break some CLIs: export `LANG`.
-- The scripts use macOS `sed -i ''`; on Linux use `sed -i`.
 - Archive brief + reports + PRIORs + prompts under `docs/reviews/<yyyy-mm>/<review-name>/`, with no local scratch paths.
 - A model's finding is a lead: verify against the code before acting; never change code to silence a reviewer.

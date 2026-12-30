@@ -64,8 +64,7 @@ Ask your agent to do this:
    `.ZH` one) into `~/.claude/CLAUDE.md` as a section.
 
 The runner scripts need the model CLIs you choose: `crush` 0.105 or newer for DeepSeek and Kimi, with the API keys in
-`~/.config/deepseek/key` and `~/.config/kimi/key`; `agy` for Gemini and `codex` for Codex, each signed in beforehand. `launch-round.sh`
-uses macOS `sed -i ''` (use `sed -i` on Linux).
+`~/.config/deepseek/key` and `~/.config/kimi/key`; `agy` for Gemini and `codex` for Codex, each signed in beforehand.
 
 ### Placeholders
 

@@ -56,8 +56,7 @@ AI 会话写代码，一条由不同模型组成的流水线一层接一层地�
    一节放进 `~/.claude/CLAUDE.md`。
 
 审查脚本需要你选用的模型命令行工具：DeepSeek 和 Kimi 用 `crush` 0.105 或更新的版本，API key 放在 `~/.config/deepseek/key` 和
-`~/.config/kimi/key`；Gemini 用 `agy`，Codex 用 `codex`，都要先登录好。`launch-round.sh` 用的是
-macOS 的 `sed -i ''`（Linux 上用 `sed -i`）。
+`~/.config/kimi/key`；Gemini 用 `agy`，Codex 用 `codex`，都要先登录好。
 
 ### 占位符
 

@@ -1,4 +1,4 @@
-"""The review runners, against stand-in model CLIs in throwaway repositories.
+"""The review runners and launch-round.sh, against stand-in model CLIs in throwaway repositories.
 
 No network, no model, no real key. From the repository root: python3 -m unittest discover -s tests
 """
@@ -361,6 +361,96 @@ class Kimi(CrushRunner, Sandbox):
         for text in ('error: Usage limit reached', '429 too many requests'):
             with self.subTest(text):
                 self.assertIn('speaks of a usage limit', self.round('HEAD', FAKE_STDERR=text, FAKE_EXIT='1').stdout)
+
+
+class Launch(Sandbox):
+    def setUp(self):
+        super().setUp()
+        self.env['LAYERS'] = 'codex kimi'
+        for layer in ('codex', 'kimi'):
+            (self.scratch / f'prompt-{layer}.txt').write_text('Read _review/BRIEF.md first.\n')
+
+    def launch(self, *args, layers=('codex', 'kimi'), **env):
+        run = self.tool('launch-round.sh', self.scratch, *args, **env)
+        if run.returncode == 0:
+            self.wait_for(lambda: all((self.scratch / f'{layer}.done').exists() for layer in layers), 'the .done markers')
+        return run
+
+    def test_every_layer_reads_the_brief_at_the_same_commit(self):
+        self.git('checkout', '-q', '-b', 'feature/with-a-slash')
+        run = self.launch('feature/with-a-slash')
+        self.assertEqual(run.returncode, 0, run.stdout)
+        self.assertEqual(sorted(call['cli'] for call in self.seen()), ['codex', 'crush'])
+        for call in self.seen():
+            self.assertEqual((call['commit'], call['brief']), (self.first, f'Review the code at {self.first}.\n'))
+            self.assertNotIn('PLAN.md', call['review'])
+        self.assertEqual((self.scratch / 'BRIEF.md').read_text(), 'Review the code at <TIP>.\n')
+
+    def test_a_plan_that_is_already_there_is_kept_and_asked_about(self):
+        plan, other = self.scratch / 'PLAN.md', self.tmp / 'other.md'
+        plan.write_text('the only copy\n')
+        other.write_text('another plan\n')
+        for args in ([], [other]):
+            with self.subTest(args):
+                run = self.launch('HEAD', *args)
+                self.assertEqual(run.returncode, 1)
+                self.assertIn('PLAN.md exists', run.stdout)
+                self.assertEqual(plan.read_text(), 'the only copy\n')
+        self.assertEqual(self.seen(), [])
+
+    def test_a_named_plan_reaches_every_layer(self):
+        plan, elsewhere = self.scratch / 'PLAN.md', self.tmp / 'plan-v1.md'
+        elsewhere.write_text('the plan\n')
+        for named in (elsewhere, plan):   # copied in the first time, already in place the second
+            self.assertEqual(self.launch('HEAD', named).returncode, 0)
+            self.assertEqual(plan.read_text(), 'the plan\n')
+        self.assertEqual([call['review'] for call in self.seen()], [['BRIEF.md', 'PLAN.md', 'PRIOR.md']] * 4)
+
+    def test_nothing_changes_when_something_is_missing(self):
+        (self.scratch / 'codex.status').write_text('an earlier round\n')
+        (self.scratch / 'prompt-typo.txt').write_text('a prompt, but no such runner\n')
+        (self.scratch / 'prompt-deepseek.txt').write_text('')
+        plan = self.tmp / 'plan.md'
+        plan.write_text('the plan\n')
+        for args, env, message in [
+            (['no-such-commit'], {}, 'no such commit'),
+            (['HEAD', 'no-plan.md'], {}, 'missing no-plan.md'),
+            (['HEAD', plan], {'LAYERS': 'codex gemini'}, 'prompt-gemini.txt'),
+            (['HEAD'], {'LAYERS': 'codex typo'}, 'typo-round.sh'),
+            (['HEAD'], {'LAYERS': 'codex deepseek'}, 'prompt-deepseek.txt'),
+            (['HEAD'], {}, 'BRIEF.md'),
+        ]:
+            with self.subTest(message):
+                if message == 'BRIEF.md':
+                    (self.scratch / 'BRIEF.md').unlink()
+                run = self.launch(*args, **env)
+                self.assertEqual(run.returncode, 1)
+                self.assertIn(message, run.stdout)
+                self.assertFalse((self.scratch / 'PLAN.md').exists())
+        self.assertEqual((self.scratch / 'codex.status').read_text(), 'an earlier round\n')
+        self.assertEqual(self.seen(), [])
+
+    def test_a_round_that_is_still_running_is_left_alone(self):
+        (self.scratch / 'kimi.lock').mkdir()
+        run = self.launch('HEAD')
+        self.assertEqual(run.returncode, 1)
+        self.assertIn('still running', run.stdout)
+        self.assertEqual(self.seen(), [])
+
+    def test_a_layer_that_ends_at_once_is_reported(self):
+        run = self.launch('HEAD', FAKE_VERSION='0.63.0')
+        self.assertRegex(run.stdout, 'kimi has already ended: NOT A REVIEW: .*older than 0.105')
+
+    def test_a_layer_that_cannot_even_take_its_lock_is_reported(self):
+        (self.bin / 'mkdir').write_text('#!/bin/sh\ncase "$1" in *kimi.lock) echo "No space left on device" >&2; exit 1;; esac\nexec /bin/mkdir "$@"\n')
+        (self.bin / 'mkdir').chmod(0o755)
+        self.assertIn('kimi has already ended', self.launch('HEAD', layers=['codex']).stdout)
+
+    def test_starting_one_layer_again_keeps_what_the_others_said(self):
+        self.launch('HEAD')
+        self.launch('HEAD', LAYERS='kimi')
+        self.assertTrue((self.scratch / 'codex.done').exists())
+        self.assertEqual((self.scratch / 'codex.status').read_text().splitlines()[-1], f'REVIEW of {self.first}')
 
 
 if __name__ == '__main__':
