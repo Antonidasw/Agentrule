@@ -18,8 +18,8 @@ AI 会话写代码，一条由不同模型组成的流水线一层接一层地�
 - **审查员手册**（`whatif.md`）：审查合同、「如果……会怎样」的对抗检查、跨项目真实出现过的十二类问题、OWASP Top 10:2025
   映射、证据规则、严重度、报告模版。
 - **提交信息规范**：短、诚实。
-- **审查脚本**：DeepSeek、Gemini、Kimi、Codex 各一个，每个在一次性的只读 git worktree 里跑；变异检查工具支持 Jest、pytest
-  或任意测试命令。
+- **审查脚本**：DeepSeek、Gemini、Kimi、Codex 各一个，每个在一次性的只读 git worktree 里跑；变异检查工具认得 Jest、pytest、
+  Vitest 和 unittest，也可以设成任意测试命令。
 - **两个 Claude Code subagent 角色**：人间清醒阿哥（独立测试员）、害虫控制强（查 bug 的），以及放进全局 `~/.claude/CLAUDE.md`
   的团队一节。
 

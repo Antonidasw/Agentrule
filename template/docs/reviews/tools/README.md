@@ -83,11 +83,16 @@ and prompts point to it (as the templates do); never reword it in a brief.
 ## Mutation check
 
 `python3 docs/reviews/tools/mutate-batch.py "<test paths>" <file> < mutations.txt`, one mutation per line as
-`old ==> new` (a literal `\n` stands for a newline; only the first match changes). It runs the tests once unmutated
-first and stops if they fail (also when the paths match no tests: the baseline then ends as `none` or `fail`); a
-mutation that stops a suite from loading is reported `INVALID`, one that leaves no test to run `NO TESTS`; and exits non-zero unless every mutation was killed. Jest by default; set `MUTATE_TEST_CMD`
-(and the other `MUTATE_*` variables in the script's header) for another runner, `MUTATE_PATH_PREFIX` for a toolchain
-not on PATH. For a time rule, run it under the time zone the rule is about, e.g. `TZ=America/New_York python3 …`.
+`old ==> new` (a literal `\n` stands for a newline; only the first match changes). **Run it in a worktree nobody else
+is using** (`RULE.md` §18): the file holds a broken rule while it runs. A second run in the same checkout is refused.
+
+It runs the tests once unmutated first and stops if they fail (also when the paths match no tests: the baseline then
+ends as `none`, `fail` or `invalid`). A mutation is `KILLED` only when a test failed. One that stops a suite from
+loading, or makes the runner fail while no test does, is reported `INVALID`; one that leaves no test to run,
+`NO TESTS`. It exits non-zero unless every mutation was killed. Jest by default; for pytest, Vitest or unittest set
+`MUTATE_TEST_CMD`; for any other runner also `MUTATE_INVALID` and `MUTATE_NO_TESTS` (see the script's header), or code
+that merely does not load counts as killed. `MUTATE_PATH_PREFIX` is for a toolchain not on PATH. For a time rule,
+run it under the time zone the rule is about, e.g. `TZ=America/New_York python3 …`.
 
 ## Rules that bit before
 

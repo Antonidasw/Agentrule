@@ -24,7 +24,7 @@ and on conflict the English one wins.
   really happened across projects, an OWASP Top 10:2025 map, evidence rules, severity, a report template.
 - **Commit message rules** that keep messages short and honest.
 - **Runner scripts** for DeepSeek, Gemini, Kimi and Codex, each in a throwaway read-only git worktree, and a mutation
-  checker that works with Jest, pytest or any test command.
+  checker that knows Jest, pytest, Vitest and unittest and can be set up for any test command.
 - **Two role definitions** for Claude Code subagents: 人间清醒阿哥 (Clear-Eyed Brother, independent tester) and
   害虫控制强 (Pest Control Qiang, bug hunter), plus a team section for your global `~/.claude/CLAUDE.md`.
 
