@@ -1,6 +1,6 @@
-# AGENTS.md — required reading for Codex and other external AIs
+# AGENTS.md — required reading for every AI in this repository
 
-Anyone writing code in this repository with OpenAI Codex, Cursor or another AI must follow this file. This file is the entry summary; the full rules are in the rule files below.
+Every AI that writes code in this repository (Claude Code, OpenAI Codex, Cursor or another) must follow this file. This file is the entry summary; the full rules are in the rule files below.
 
 This file is authoritative. `AGENTS.ZH.md` is its Chinese parallel, item by item; where they conflict, this file wins.
 
@@ -20,7 +20,7 @@ This file is authoritative. `AGENTS.ZH.md` is its Chinese parallel, item by item
 
 Every document has a Chinese parallel with `.ZH` in its name (`RULE.ZH.md`, `AGENTS.ZH.md`, `docs/whatif.ZH.md`, `docs/commit-style.ZH.md`). References name the English file.
 
-Before any code change: open this file, the matching rule file and `{{CODE_RULES_FILE}}` with your tools; do not work from memory. **On conflict, `RULE.md` wins**. `RULE.md` and `RULE.ZH.md` correspond section by section and change together.
+Before any code change: open this file, the matching rule file (all of it) and `{{CODE_RULES_FILE}}` with your tools; do not work from memory. **On conflict, `RULE.md` wins**. `RULE.md` and `RULE.ZH.md` correspond section by section and change together.
 
 ## Zone check before starting (mandatory)
 
@@ -58,7 +58,7 @@ The full text is `RULE.md` section 5. For a project that moves in steps: {{OWNER
 
 ## Review, commits and push
 
-- **Every code change goes through review**: {{REVIEW_LAYERS}}, one layer after another; see `RULE.md` section 17 and `docs/whatif.md`. This repository's main Claude session runs the pipeline: hand it the change you wrote for review. The model you use does not review its own change.
+- **Every code change goes through review**: {{REVIEW_LAYERS}}, one layer after another; see `RULE.md` section 17 and `docs/whatif.md`. This repository's main Claude session runs the pipeline; any other AI hands it the change it wrote. The model you use does not review its own change.
 - Before committing, `{{CHECK_CMD}}` exits 0; core rules get a mutation check; one feature per commit (about ≤250 lines); the message follows `docs/commit-style.md`.
 - **Never push on your own**: the remote is {{REMOTE}}; every batch waits for {{OWNER}}'s own word "{{PUSH_WORD}}".
 

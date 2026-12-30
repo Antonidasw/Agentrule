@@ -28,7 +28,7 @@ AI 会话写代码，一条由不同模型组成的流水线一层接一层地�
 | 路径 | 是什么 | 放到哪里 |
 |---|---|---|
 | `template/RULE.md`（+ `RULE.ZH.md`） | 完整规则：圈层、确认、代码约束、验证、§17 审查与停止规则、Git、交付 | 项目根目录 |
-| `template/AGENTS.md`（+ `.ZH`） | 外部代理（Codex、Cursor）的入口 | 项目根目录 |
+| `template/AGENTS.md`（+ `.ZH`） | 每个 AI 的入口（Claude Code 通过 `CLAUDE.md` 读到它，见第 4 步） | 项目根目录 |
 | `template/docs/whatif.md`（+ `.ZH`） | 审查员手册 | `docs/` |
 | `template/docs/commit-style.md`（+ `.ZH`） | 提交信息规范 | `docs/` |
 | `template/docs/reviews/tools/` | 审查脚本和变异检查工具（只有英文） | `docs/reviews/tools/` |
@@ -48,7 +48,9 @@ AI 会话写代码，一条由不同模型组成的流水线一层接一层地�
    用不到的平台小节可以整节删。
 3. 英文文件和它的 `.ZH` 对照在同一个提交里一起改；没人需要中文就删掉 `.ZH` 文件（同时删掉英文文件里所有提到 `.ZH` 的地方：
    `grep -rn '\.ZH' .`）。
-4. 在项目的代码规则文件（如 `CLAUDE.md`）里指向 `RULE.md` 和 `AGENTS.md`。
+4. 在项目根目录的 `CLAUDE.md` 里写上 `@AGENTS.md` 这一行，单独成行，不加反引号（根目录没有就新建，已经有 `.claude/CLAUDE.md`
+   也要建）。Claude Code 读的是 `CLAUDE.md`，只有这一行能把规则带进来：写「见 AGENTS.md」什么也不会加载。会话从项目根目录启动：
+   从子目录启动时，Claude Code 不读项目的 `.claude/settings.json`，这一行也要有人同意过导入才会加载。
 5. `chmod +x docs/reviews/tools/*`。测试不是 Jest 的，按 `mutate-batch.py` 开头的说明设 `MUTATE_TEST_CMD`。Claude Code 默认设了
    `PYTHONDONTWRITEBYTECODE=1`；在它里面验证 Python 工具后，去掉这个变量再验一次。
 6. 规则文件属于 L0：落地的那个提交给负责人看过再推。

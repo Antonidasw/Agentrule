@@ -33,7 +33,7 @@ and on conflict the English one wins.
 | Path | What it is | Where it goes |
 |---|---|---|
 | `template/RULE.md` (+ `RULE.ZH.md`) | The full rules: zones, confirmations, code constraints, verification, §17 review and stopping rule, Git, delivery | project root |
-| `template/AGENTS.md` (+ `.ZH`) | Entry point for external agents (Codex, Cursor) | project root |
+| `template/AGENTS.md` (+ `.ZH`) | Entry point for every AI (Claude Code reads it through `CLAUDE.md`, step 4) | project root |
 | `template/docs/whatif.md` (+ `.ZH`) | The reviewers' playbook | `docs/` |
 | `template/docs/commit-style.md` (+ `.ZH`) | Commit message rules | `docs/` |
 | `template/docs/reviews/tools/` | Runner scripts and the mutation checker (English only) | `docs/reviews/tools/` |
@@ -55,7 +55,11 @@ Ask your agent to do this:
    mark items that do not apply as N/A rather than deleting them; only unused platform subsections of §7 may go.
 3. Change an English file and its `.ZH` parallel in the same commit, or delete the `.ZH` files if nobody needs them
    (then remove every mention of `.ZH` from the English files: `grep -rn '\.ZH' .`).
-4. Point the project's code-rules file (e.g. `CLAUDE.md`) at `RULE.md` and `AGENTS.md`.
+4. Put the line `@AGENTS.md` into the `CLAUDE.md` in the project root, on a line of its own and not in backticks
+   (create the file if there is none, also beside a `.claude/CLAUDE.md`). Claude Code reads `CLAUDE.md`, and only this
+   line brings the rules in: "see AGENTS.md" loads nothing. Start sessions in the project root: from a subfolder, Claude
+   Code does not read the project's `.claude/settings.json`, and leaves the line out until someone has allowed the
+   import.
 5. `chmod +x docs/reviews/tools/*`. If tests are not Jest, set `MUTATE_TEST_CMD` (see the header of
    `mutate-batch.py`). Claude Code sets `PYTHONDONTWRITEBYTECODE=1`; when you test a Python tool there, test it once
    more without that variable.

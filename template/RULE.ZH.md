@@ -11,7 +11,7 @@
 
 ## 1. 规则文件与语言
 
-- 外部 AI（Codex、Cursor 等）从根目录 `AGENTS.md` 进入，再读 `RULE.md` 或本文，然后读 `{{CODE_RULES_FILE}}`。Claude Code 会自动加载 `CLAUDE.md`，开工前仍须读本文第 4、5、17 节。
+- 每个 AI 都从根目录的 `AGENTS.md` 开始，第一次改动之前把 `RULE.md`（或本文）和 `{{CODE_RULES_FILE}}` 从头读到尾。Codex、Cursor 会自己加载 `AGENTS.md`；Claude Code 加载的是 `CLAUDE.md`，所以那个文件里要有 `@AGENTS.md` 这一行，把 `AGENTS.md` 带进来，光提到文件名什么也带不进来。会话从项目根目录启动：从子目录启动时，Claude Code 不读项目的 `.claude/settings.json`，那一行也要有人同意过导入才会加载。
 - 跟仓库负责人（{{OWNER}}）沟通用{{OWNER_LANGUAGE}}，结论先说、大白话；代码、注释、commit message、PR、给外部模型的审查材料一律用英文。
 - 两份内容相同，读哪一份都可以；中英混用时也一样。有冲突以 `RULE.md` 为准。每份文档都有中文对照，文件名加 `.ZH`（`AGENTS.ZH.md`、`docs/whatif.ZH.md`、`docs/commit-style.ZH.md`）；英文文件里的引用写英文版的文件名，中文对照里可以写对应的 `.ZH` 文件。
 

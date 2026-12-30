@@ -11,7 +11,7 @@ This file is authoritative. `RULE.ZH.md` is its Chinese parallel, section by sec
 
 ## 1. Rule files and language
 
-- External AIs (Codex, Cursor, …) start at the root `AGENTS.md`, then read this file (or `RULE.ZH.md`), then `{{CODE_RULES_FILE}}`. Claude Code loads `CLAUDE.md` by itself and must still read sections 4, 5 and 17 of this file before starting.
+- Every AI starts at the root `AGENTS.md`, then reads all of this file (or `RULE.ZH.md`) and of `{{CODE_RULES_FILE}}` before its first change. Codex and Cursor load `AGENTS.md` by themselves. Claude Code loads `CLAUDE.md`, so that file holds the line `@AGENTS.md`, which brings `AGENTS.md` in; a mere mention of the name brings in nothing. Start sessions in the project root: from a subfolder, Claude Code does not read the project's `.claude/settings.json`, and leaves that line out until someone has allowed the import.
 - Talk to the repository owner ({{OWNER}}) in {{OWNER_LANGUAGE}}, conclusion first, plain words. Code, comments, commit messages, PRs and material for external review models are in English.
 - The two files say the same; read either, also for mixed-language requests. Where they conflict, this file wins. Every document has a Chinese parallel with `.ZH` in its name (`AGENTS.ZH.md`, `docs/whatif.ZH.md`, `docs/commit-style.ZH.md`); English files reference English files, and a Chinese parallel may reference the matching `.ZH` file.
 
