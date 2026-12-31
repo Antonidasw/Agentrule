@@ -12,8 +12,10 @@
 - **Out of scope:** <what earlier reviews covered>. Read it when you need to; report what you find there under
   "Observations outside the scope".
 - **Contract:** <the API or spec file, with the sections and line ranges that matter>.
-- **Rules:** `{{CODE_RULES_FILE}}` (code rules), `RULE.md` §17.5 (what is a finding, residual risk, a backend
-  question), `docs/whatif.md` (method, §5.8 and §5.9 defect classes, §9 severity).
+- **Rules**, as they were at `<base>` (in `_review/rules/`, by file name, without their folders): `{{CODE_RULES_FILE}}`
+  (code rules), `RULE.md` §17.5 (what is a finding, residual risk, a backend question), `docs/whatif.md` (method, §5.8
+  and §5.9 defect classes, §9 severity). Defect classes that this range adds to `docs/whatif.md` are extra checks: use
+  them too.
 
 ## Known and declared (not findings unless they cause a wrong outcome you can show)
 

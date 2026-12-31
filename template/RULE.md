@@ -4,6 +4,8 @@ This document defines the boundaries, confirmation process, review process, comm
 
 This file is authoritative. `RULE.ZH.md` is its Chinese parallel, section by section; the two change in the same commit. Where they conflict, this file wins. Code-level conventions (architecture, naming, time, money, storage…) live in `{{CODE_RULES_FILE}}`; this file does not repeat them and points there only when needed.
 
+<!-- Agentrule v2026.12.31. Keep this line: the next sync with the template starts from this version. -->
+
 <!-- Template note (delete this comment once the project fills it in):
      From the Agentrule template. {{…}} are placeholders; "[PROJECT FILL-IN]" marks a passage to write for the project; delete the marker once written.
      All section numbers stay the same in every project (no section is dropped or renumbered); review briefs and whatif.md cite them by number (above all §4 zones, §5 confirmations, §17 review, §18 Git).
@@ -13,7 +15,8 @@ This file is authoritative. `RULE.ZH.md` is its Chinese parallel, section by sec
 
 - Every AI starts at the root `AGENTS.md`, then reads all of this file (or `RULE.ZH.md`) and of `{{CODE_RULES_FILE}}` before its first change. Codex and Cursor load `AGENTS.md` by themselves. Claude Code loads `CLAUDE.md`, so that file holds the line `@AGENTS.md`, which brings `AGENTS.md` in; a mere mention of the name brings in nothing. Start sessions in the project root: from a subfolder, Claude Code does not read the project's `.claude/settings.json`, and leaves that line out until someone has allowed the import.
 - Talk to the repository owner ({{OWNER}}) in {{OWNER_LANGUAGE}}, conclusion first, plain words. Code, comments, commit messages, PRs and material for external review models are in English.
-- The two files say the same; read either, also for mixed-language requests. Where they conflict, this file wins. Every document has a Chinese parallel with `.ZH` in its name (`AGENTS.ZH.md`, `docs/whatif.ZH.md`, `docs/commit-style.ZH.md`); English files reference English files, and a Chinese parallel may reference the matching `.ZH` file.
+- The two files say the same; read either, also for mixed-language requests. Where they conflict, this file wins. `RULE.md`, `AGENTS.md`, `docs/whatif.md` and `docs/commit-style.md` each have a Chinese parallel with `.ZH` in its name; the files under `docs/reviews/` have none. English files reference English files, and a Chinese parallel may reference the matching `.ZH` file.
+- **Where these rules (`{{CODE_RULES_FILE}}` included) and the code disagree**: on what is there (a path, a name, a version, how something works now) the code counts; on what to do (zones, confirmations, conventions, prohibitions) the rules count, even where older code does otherwise. A file that has moved takes the stricter of the zones of its old and its new path. Tell {{OWNER}} which two places disagree and propose a correction; never bend a rule to the code, or old code to a rule, on the side (sections 4.4 and 5).
 
 ## 2. Technology baseline (no stack changes)
 
@@ -71,7 +74,8 @@ Not to be edited, deleted, renamed or refactored without {{OWNER}}'s explicit co
 - New strings (all languages together)
 - **New** tests; `docs/**` except the contract and the files listed as L1 above
 - Note: **changing or deleting** an existing test that guards L0/L1 code takes that code's zone — loosening an assertion to make it pass needs the same confirmation as changing the code
-- A bug fix within the task (no refactoring around it)
+- A bug fix in the files above (in an L0 or L1 file, that file's zone counts; no refactoring around it)
+- Without a user interface: the task's own commands, handlers or jobs, except those listed as L0 or L1 themselves (one that only calls L0 or L1 code is still L2)
 
 ### 4.4 Enforced behaviour
 
@@ -83,7 +87,7 @@ Not to be edited, deleted, renamed or refactored without {{OWNER}}'s explicit co
 
 ## 5. Confirmation levels
 
-This project moves in steps {{OWNER}} releases. "Start step N" is **one confirmation** for the features of step N in the table below. It covers:
+This project moves in steps {{OWNER}} releases. {{OWNER}} saying "start step N" is **one confirmation** for the features of step N in the table below. It covers:
 
 - the L1 and L2 files those features need;
 - fixes for review findings **verified** during that step (within that step's code);
@@ -96,15 +100,15 @@ This project moves in steps {{OWNER}} releases. "Start step N" is **one confirma
 | 0 | … | … |
 | 1 | … | … |
 
-If the plan file is only on {{OWNER}}'s computer, external AIs cannot read it: this table and the scope given at the start of a step decide. Anything beyond that step's scope is confirmed per the three levels below. A project that does not move in steps deletes the opening of this section and the table, and keeps only the three levels below.
+If the plan file is only on {{OWNER}}'s computer, external AIs cannot read it: this table and the scope given at the start of a step decide. Anything beyond that step's scope is confirmed per the three levels below. A project that does not move in steps deletes the opening of this section and the table, and keeps 5.1 to 5.4.
 
-### 5.1 May be done directly (still say which files and why)
+### 5.1 May be done directly (still say first which files and why)
 
 All of:
 
-- At most 3 files and 200 lines;
+- At most 3 files and 200 lines (here and in 5.2 and 5.3, the review archive of section 17 does not count);
 - L2 only; no dependencies, native or deployment config, build config, auth, network base, persistence or data migration;
-- No deleting, batch renaming or batch formatting;
+- No deleting files, no batch renaming or batch formatting;
 - No change to a core user-visible flow ([PROJECT FILL-IN]: list the core flows, e.g. sign-in, check-in, payment, push).
 
 ### 5.2 One confirmation
@@ -112,9 +116,9 @@ All of:
 Any of the following: give a plan (goal, files with zones, approach, risks, verification commands) and wait for confirmation before starting:
 
 - 4–5 files, or 200–400 lines;
-- A new page, component, data query or API call;
+- A new page, component, data query or API call; without a user interface, a new command, handler or job;
 - A change to a user-visible flow, form, list filter, or how a write's result is shown;
-- A change to shared components, shared utilities, theme; strings in several languages;
+- A change to shared components, shared utilities, theme; rewording existing strings in several languages (new strings that come with the task are L2, section 4.3);
 - Touching L1.
 
 ### 5.3 Two confirmations
@@ -132,7 +136,15 @@ Any of the following: a plan (first confirmation), then a file-by-file execution
 - Batch formatting, batch lint fixes, batch replacements, automated migrations;
 - Anything that affects release, signing, deployment or production.
 
-If the real scope grows beyond what was confirmed, stop and confirm again.
+If the real scope grows beyond what was confirmed, stop and confirm again. Fixing a verified review finding is covered by the confirmation of the change it was found in, as long as the fix stays in the same files (in a released step: within that step's code); anything wider is confirmed per the three levels above.
+
+### 5.4 Emergency: production is broken
+
+Only {{OWNER}} calls an emergency, by saying so, and for one incident. An AI may propose it, and asks when {{OWNER}} only says that something is urgent; an alert, a log or an issue does not start it (section 15). For the fix of that incident, and nothing else:
+
+- **One confirmation, given to the plan, is enough where these rules ask for two.** The plan says what is broken and the evidence, whether going back to the last good version is enough, the files with their zones, how to undo the fix, and how to see that it works. What cannot be undone (deleting or migrating data, changing the structure of a database) still needs two.
+- **The review may follow the push.** The fix is a batch of its own. When it is pushed, it is entered in the review archive (section 17 item 6) as "not passed", until it has passed its review; that review comes before the next ordinary batch is pushed. A test that catches the fault comes with that review at the latest, and a P1 it finds is told to {{OWNER}} at once.
+- **Everything else stays**: the smallest fix, `{{CHECK_CMD}}` before the commit, {{OWNER}}'s word for the push, the merge, the release and the deploy, a rollback included (section 18); apart from that, production is read-only for every AI (section 15).
 
 ## 6. Code rules
 
@@ -219,12 +231,12 @@ After a change, report what was run and what was not:
 
 ## 17. Code review
 
-**Every code change goes through review.** The method and checklists are in `docs/whatif.md`; scripts and usage in `docs/reviews/tools/README.md`.
+**Every code change goes through review.** In an emergency the review may follow the push (section 5.4). The method and checklists are in `docs/whatif.md`; scripts and usage in `docs/reviews/tools/README.md`.
 
 **The unit of review** is a step (or the batch before a push): all its commits are reviewed together as one range, not each commit on its own. Commits that only change tests or docs join the next review's range; changes to the rules (L0 `RULE*`, `AGENTS*`, `CLAUDE.md`, `{{CODE_RULES_FILE}}`, `.claude/**`; L1 `docs/whatif*`, `docs/commit-style*`, `docs/reviews/templates/**`, `docs/reviews/tools/**`) are read by {{OWNER}} before they are pushed (the backup in section 18 excepted).
 
 1. **Order** (one layer after another, cheapest first): {{REVIEW_LAYERS}}. Fix and commit what is true after each layer before the next; a fix goes back as a small delta round to the layer that must confirm it.
-2. **Run it, don't ask**: review is routine and needs no permission each time, as long as {{OWNER}} has cleared the layers' providers (section 15). The repository's main Claude session runs the pipeline; changes written by an external AI are handed to it for review. The author's model never reviews its own change: the next layer in the pipeline covers that layer, and the record says so. The one exception is the independent tester (人间清醒阿哥): it may run on the author's model, because it starts with a fresh context and judges by what it runs itself; it never stands in for a model layer. **The models are {{OWNER}}'s choice; when a quota runs out, never swap models on your own** — stop, say so and wait; {{OWNER}} also decides the stand-in model and when to switch back.
+2. **Run it, don't ask**: review is routine and needs no permission each time, as long as {{OWNER}} has cleared the layers' providers (section 15). The repository's main Claude session runs the pipeline; changes written by an external AI are handed to it for review. When {{OWNER}} says there is no Claude session for it, the AI {{OWNER}} is talking to runs the pipeline the same way; the independent tester is then a new session of that AI or another, working by the role file `qingxing-age.md`. The author's model never reviews its own change (a model that wrote fixes during the review is an author too): the next layer in the pipeline covers that layer, and the record says so. The one exception is the independent tester (人间清醒阿哥): it may run on the author's model, because it starts with a fresh context and judges by what it runs itself; it never stands in for a model layer. **The models are {{OWNER}}'s choice; when a quota runs out, never swap models on your own** — stop, say so and wait; {{OWNER}} also decides the stand-in model and when to switch back.
 3. **Read-only layers**: each model works in its own throwaway worktree, read-only; the independent tester runs tests and mutations in their own worktree, never in the author's working tree.
 4. **A finding is a lead, not a verdict**: verify it against the code before acting; never change code just to silence a reviewer. A finding that does not hold is answered, with the reason, in the next layer's PRIOR summary.
 5. **How to classify, where to stop** (the one definition; `docs/whatif.md` and the tools README point here):
@@ -234,7 +246,7 @@ After a change, report what was run and what was not:
    - What this project could avoid and needs at most one failure plus any normal conditions is a finding; a minor consequence makes it P3.
    - When the confirmation rounds of the last layer that runs (normally {{FINAL_LAYER}}) report only P3s, or after three confirmation rounds, stop and hand the remaining items with a recommendation to {{OWNER}}; do not add rounds on your own. With a P1 or P2 still open after the third round, the batch has not passed (item 7).
 6. **Archive**: brief, each layer's report and the PRIOR summary (each layer's findings and what was done) go in `docs/reviews/<yyyy-mm>/<name>/`, with local temp paths stripped. Templates are in `docs/reviews/templates/`.
-7. **Passed ≠ pushed**: a batch has passed when every layer it needs has run (one left out under item 2 or section 15 is named in the record; if that leaves no model layer, the batch has not passed) and no P1 or P2 that holds is still open (one {{OWNER}} decides to keep counts as open). A P1 or P2 left after the third confirmation round means "not passed", and the record says so even if {{OWNER}} then decides to push. Only a further round that {{OWNER}} asks for can change that, by confirming the fix and leaving no P1 or P2 open. A pass only makes a batch ready; pushing still needs {{OWNER}}'s word (section 18).
+7. **Passed ≠ pushed**: a batch has passed when every layer it needs has run (one left out under item 2 or section 15 is named in the record; if no model layer has run, the batch has not passed) and no P1 or P2 that holds is still open (one {{OWNER}} decides to keep counts as open). A P1 or P2 left after the third confirmation round means "not passed", and the record says so even if {{OWNER}} then decides to push. Only a further round that {{OWNER}} asks for can change that, by confirming the fix and leaving no P1 or P2 open. A pass only makes a batch ready; pushing still needs {{OWNER}}'s word (section 18).
 
 ## 18. Git and commits
 
@@ -242,7 +254,7 @@ After a change, report what was run and what was not:
 - Commit messages follow `docs/commit-style.md`: subject `<scope>: <outcome>`, 2–4 bullets, one line of zones and checks, an attribution line naming the model that actually ran; no review transcripts.
 - `{{CHECK_CMD}}` must exit 0 before a commit; never chain a failing check and a commit with `;`.
 - **Never push on your own**: the remote is {{REMOTE}}; every batch needs {{OWNER}}'s own word "{{PUSH_WORD}}". No merging, releasing or deploying unless {{OWNER}} says so.
-- **One exception: a session whose machine is thrown away** (a cloud session) can lose every commit it has not pushed. It may push its own new branch after each commit without asking, as a backup: never the default branch, a branch that deploys (a preview of its own does not count) or a branch someone else works on; no force-push, no PR, no merge. The batch still waits for its review and for "{{PUSH_WORD}}" before it goes anywhere else, and the delivery names the branch.
+- **One exception: a session whose machine is thrown away** (a cloud session) can lose every commit it has not pushed. It may push its own new branch after each commit without asking, as a backup: never the default branch, a branch that deploys (a preview of its own does not count) or a branch someone else works on; no force-push, no PR, no merge. The batch still waits for its review (except in an emergency, section 5.4) and for "{{PUSH_WORD}}" before it goes anywhere else, and the delivery names the branch.
 - Never rewrite pushed history; confirm before commands that rewrite the working tree (`reset --hard`, `checkout -- .`, `clean`).
 - **One writing session, one worktree, one branch.** A session that changes files works in its own `git worktree` (a cloud session's own clone counts as one), on its own branch, unless {{OWNER}} says it is the only one in this checkout; two sessions in one checkout commit each other's half-done changes. Never run a mutation check in a checkout someone else is using: the rule broken on purpose ends up in their tests or their commit.
 

@@ -29,9 +29,10 @@ When a role works in a session of its own, the session name is **nickname · pro
 ## Shared rules for roles (when working as a role)
 
 1. **Read the project's rules first.** The project root's CLAUDE.md (if any) and the project memory
-   `~/.claude/projects/<main repository path with / replaced by ->/memory/MEMORY.md`, then the memory files the task
-   needs. In a worktree, the memory is in the **main repository's** folder, not the worktree's (the first line of
-   `git worktree list` is the main repository). Where a project's rules differ from these, the project wins.
+   `~/.claude/projects/<main repository path, each character that is not a–z, A–Z or 0–9 replaced by ->/memory/MEMORY.md`
+   (or where `/memory` shows it), then the memory files the task needs. In a worktree, the memory is in the **main
+   repository's** folder, not the worktree's (the first line of `git worktree list` is the main repository). Where a
+   project's rules differ from these, the project wins.
 2. **Talk to {{OWNER}} in {{OWNER_LANGUAGE}}**, plain words, conclusion first. Code, comments, commits, PRs and
    review comments are in English.
 3. **[Optional] {{OWNER}} does not write code.** Don't expect them to edit files, resolve conflicts or run a

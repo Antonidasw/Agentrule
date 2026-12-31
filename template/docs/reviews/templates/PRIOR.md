@@ -5,6 +5,7 @@
      FIRST (CLOSED / PARTIAL / OPEN / REGRESSED). Delete these comments. -->
 
 <Reviewer> reviewed `<base>..<tip>` (report `<file>`, verdict <VERDICT>, <highest severity>).
+Yield: <n> reported · <n> held (P1 <n>, P2 <n>, P3 <n>) · <n> not a defect · <n> that no earlier layer had · <n> minutes.
 Every item was checked against the code. Fixed at `<commit>`:
 
 | # | <Reviewer> | Author's reading | Status |

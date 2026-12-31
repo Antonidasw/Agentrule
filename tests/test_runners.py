@@ -21,6 +21,9 @@ KEY = 'dummy-key-for-tests'
 FAKE_CLI = '''
 import json, os, pathlib, subprocess, sys, time
 name, args = sys.argv[1], sys.argv[2:]
+if args == ['exec', '--help']:
+    print(os.environ.get('FAKE_HELP', '      --effort <LEVEL>'))
+    sys.exit()
 if args == ['--version']:
     print('crush version v' + os.environ.get('FAKE_VERSION', '1.2.1'))
     sys.exit()
@@ -302,6 +305,13 @@ class Codex(Runner, Sandbox):
         args = self.seen()[0]['args']
         self.assertEqual(args[args.index('-s') + 1], 'read-only')
 
+    def test_the_effort_is_high_with_a_new_and_an_older_codex(self):
+        for text, wanted in {'      --effort <LEVEL>': ['--effort', 'high'], '  -c, --config <key=value>': ['-c', 'model_reasoning_effort="high"']}.items():
+            with self.subTest(text):
+                self.round('HEAD', FAKE_HELP=text)
+                args = self.seen()[-1]['args']
+                self.assertEqual(args[args.index('-m') + 2:][:2], wanted)
+
 
 class Gemini(Runner, Sandbox):
     layer, report, config = 'gemini', 'gemini.out', ('.agents/hooks.json', '.agent/x', '_agents/x', '_agent/x', '.gemini/config.json')
@@ -311,6 +321,14 @@ class Gemini(Runner, Sandbox):
         args = self.seen()[0]['args']
         self.assertEqual(args[args.index('--mode') + 1], 'plan')
         self.assertIn('--sandbox', args)
+
+    def test_the_status_names_the_model(self):
+        for env, model in (({}, 'gemini-4-neon-xhigh'), ({'GEMINI_MODEL': 'another'}, 'another')):
+            with self.subTest(model):
+                self.round('HEAD', **env)
+                self.assertRegex((self.scratch / 'gemini.status').read_text(encoding='utf-8'), f'^start .* · {model}\n')
+                args = self.seen()[-1]['args']
+                self.assertEqual(args[args.index('--model') + 1], model)
 
 
 class CrushRunner(Runner):
@@ -361,6 +379,17 @@ class Kimi(CrushRunner, Sandbox):
         for text in ('error: Usage limit reached', '429 too many requests'):
             with self.subTest(text):
                 self.assertIn('speaks of a usage limit', self.round('HEAD', FAKE_STDERR=text, FAKE_EXIT='1').stdout)
+
+    def test_the_address_has_a_name_of_its_own(self):
+        self.round('HEAD')
+        address = json.loads((self.scratch / 'wt-kimi/.crush.json').read_text())['providers']['kimi31']['base_url']
+        for env, wanted in (
+            ({}, 'https://api.kimi.com/coding/v1'),
+            ({'KIMI_BASE_URL': 'https://api.moonshot.cn/v1'}, 'https://api.kimi.com/coding/v1'),   # what Moonshot's kimi-cli reads
+            ({'KIMI_ROUND_BASE_URL': 'https://api.kimi.ai/coding/v1'}, 'https://api.kimi.ai/coding/v1'),
+        ):
+            with self.subTest(env):   # crush fills in the variables as a shell does
+                self.assertEqual(subprocess.run(['sh', '-c', f'printf %s "{address}"'], env=env, stdout=subprocess.PIPE, text=True).stdout, wanted)
 
 
 class Launch(Sandbox):

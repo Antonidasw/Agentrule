@@ -4,7 +4,7 @@
 
 This file is authoritative. `docs/commit-style.ZH.md` is its Chinese parallel, item by item; where they conflict, this file wins. Source: the Agentrule template (it began because another team found commit messages too long to read). The overall rules are in `RULE.md` section 18.
 
-<!-- Template note (delete once the project fills it in): replace the sample below with one good commit from this project; adjust the scope list to the project. -->
+<!-- Template note (delete once the project fills it in): adjust the scope list to the project. The sample can stay until the project has a good commit of its own. -->
 
 ---
 
@@ -22,7 +22,7 @@ L1: src/core/location/**. check green.
 Co-Authored-By: <the model that actually ran>
 ```
 
-(Once the project fills it in, replace this with one good commit from this project and list the hashes of two or three good examples.)
+(The sample comes from another project. Once this project has a good commit of its own, put that here instead, and list the hashes of two or three good examples.)
 
 ## Structure
 

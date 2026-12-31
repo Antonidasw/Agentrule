@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Mutation check: break each rule on purpose and see whether a test notices.
 
 usage (from the repository root):
@@ -5,8 +6,9 @@ usage (from the repository root):
     python3 docs/reviews/tools/mutate-batch.py "<test paths or patterns>" <file> < mutations.txt
 
 mutations.txt holds one mutation per line, `<old text> ==> <new text>`; a literal "\\n" in
-either side stands for a newline. Each mutation is applied alone to <file> (first match only),
-the given tests run, and the file is restored.
+either side stands for a newline, unless the file has the old text with that "\\n" written out, as in
+a string: then both sides are taken as they stand. Each mutation is applied alone to <file> (first
+match only) and the given tests run; at the end the file is restored.
 
     KILLED     a test failed: the rule is guarded (good)
     SURVIVED   every test still passed: no test guards that rule
@@ -19,12 +21,13 @@ the given tests run, and the file is restored.
     BAD LINE   the line has no " ==> "
 
 Before any mutation the tests run once on the untouched file; if they fail, nothing is
-mutated. The script exits 0 only when every mutation was KILLED.
+mutated. The script exits 0 only when every mutation was KILLED and the tests still pass at the end.
 
 Run it in a checkout nobody else is using (your own git worktree): while it runs the file holds a
 broken rule, and another session there would test it, or commit it.
 
-Several paths or patterns may be given in the first argument, separated by spaces.
+Several paths or patterns may be given in the first argument, separated by spaces; a single path that
+exists may have spaces in it.
 For a time rule, run under the time zone the rule is about, e.g. `TZ=America/New_York python3 ...`.
 
 The test runner is set by environment variables:
@@ -33,40 +36,50 @@ The test runner is set by environment variables:
     MUTATE_PATH_PREFIX   prepended to PATH (a toolchain)  e.g. /opt/homebrew/opt/node@22/bin
     MUTATE_NO_TESTS      output meaning "no tests"               plain text; it replaces the default, which
     MUTATE_INVALID       output meaning "a suite did not load"   knows Jest, pytest, Vitest and unittest
-    MUTATE_TIMEOUT       seconds per run; past it counts as killed (hung)   default: 180
+    MUTATE_TIMEOUT       seconds per run; past it tests that still run are stopped and count as killed (hung)   default: 180
 
-    pytest:  MUTATE_TEST_CMD="python3 -m pytest -q"   (with pytest-cov add --no-cov)
-    Vitest:  MUTATE_TEST_CMD="env CI=true npx vitest run --coverage.enabled=false"
+    pytest:    MUTATE_TEST_CMD="python3 -m pytest -q"   (with pytest-cov add --no-cov)
+    unittest:  MUTATE_TEST_CMD="python3 -m unittest"
+    Vitest:    MUTATE_TEST_CMD="env CI=true npx vitest run --coverage.enabled=false"
     Keep the runner's default reporter: "a test failed" is read from its output. --ci and CI=true keep it from
-    writing new snapshots of a broken rule (Vitest 4 and 5 then also stop on an obsolete one: remove it first);
+    writing new snapshots of a broken rule (on an obsolete one Jest and Vitest 4 and 5 fail: remove it first);
     coverage is off because a missed threshold is not a failed test.
     another runner: break an import on purpose, then a name, and set MUTATE_INVALID to a text that both runs
     print and a failed test does not ("could not compile" for cargo, " failed]" for Go); without it a mutation
-    that only stops the suite from loading would count as KILLED
+    that only stops the suite from loading would count as KILLED. Turn off a cache of results (go test -count=1)
+    The command runs in a session of its own. What a run leaves running in its process group is killed, or a
+    forgotten server would answer for the next mutation; if your tests start a server once and keep it, start it
+    yourself before the check. Out of reach are a server in another group or session (detached, setsid, timeout, a
+    container), a lock and a test database. So if any mutation was KILLED, the tests run once more on the restored
+    file; if they fail now, the script says that a KILLED may be false and exits 1.
+    Do not put setsid in front: every run would count as passed. Tests that time out or are stopped with Ctrl-C
+    cannot clean up, so a container they started may stay. When the tests have ended but something they left holds
+    their output open, their exit code counts, after the whole MUTATE_TIMEOUT.
 
-Python: a .pyc is trusted when the source's modification time (whole seconds) and size match, and a
-mutation such as `<` to `>` keeps the size and lands in the same second. So the tests run with
-PYTHONDONTWRITEBYTECODE=1, each write gets a modification time never used before, and the file's own
-time is put back at the end; otherwise a stale .pyc would give a wrong verdict and keep failing the
-project's tests after the run.
+Modification times: Python trusts a .pyc when the source's time (whole seconds) and size match, and a
+mutation such as `<` to `>` keeps the size and lands in the same second; make, cargo and tsc -b rebuild
+only what is newer than their last output. So the tests run with PYTHONDONTWRITEBYTECODE=1, and every
+write, the last one that restores the file too, gets a time ahead of the clock that no write had before.
+Otherwise a run could test the code of an earlier mutation, and the project could go on using a build
+with the last broken rule in it. make may warn of a clock skew for a while afterwards.
 
 The untouched file is also kept as <file>.mutate-orig while the script runs and restored on
 Ctrl-C, kill or a closed terminal; if that backup is found at start, an earlier run died mid-way: compare it
-with the file, restore it by hand, delete it, then run again.
+with the file, restore it by hand with cp (mv would keep its old time, see above), delete it, then run again.
 """
 import os
 import pathlib
 import re
 import shlex
-import time
 import signal
 import subprocess
 import sys
+import time
 
 try:
     import fcntl
 except ImportError:   # Windows
-    fcntl = None
+    fcntl = None   # type: ignore[assignment]
 
 # "Ran 0 tests" and then "FAILED": setUpClass or setUpModule failed.
 NO_TESTS = r'No tests found(, exiting| related to)|no tests ran in \d|No test files found, exiting|Ran 0 tests in \S+\n\n(?!FAILED)'
@@ -96,12 +109,14 @@ if fcntl:   # held until this script ends: two runs in one checkout would count 
 
 backup = path.with_name(path.name + '.mutate-orig')
 if backup.exists():
-    sys.exit(f'{backup} exists: an earlier run did not finish. Restore {path} from it, delete it, run again.')
+    sys.exit(f'{backup} exists: an earlier run did not finish. Compare the two. If {path} differs only by the broken rule, '
+             'restore it from there (cp, not mv: the file needs a new time); if it has newer work in it, undo only the broken rule. '
+             'Then delete the backup and run again.')
 
-original = path.read_text(encoding='utf-8')
-original_stat = path.stat()
-# Every write gets a modification time no earlier write had (see the header: Python's .pyc check).
-next_stamp = int(max(time.time(), original_stat.st_mtime)) + 2
+original = path.read_bytes().decode('utf-8')   # bytes, so that Windows line ends stay as they are
+newline = '\r\n' if '\r\n' in original else '\n'
+stamp = int(path.stat().st_mtime)   # of the last write: see "Modification times" above
+paths = [target] if os.path.exists(target) else target.split()
 prefix = os.environ.get('MUTATE_PATH_PREFIX', '')
 env = dict(os.environ, PATH=(prefix + ':' if prefix else '') + os.environ['PATH'], PYTHONDONTWRITEBYTECODE='1')
 test_cmd = shlex.split(os.environ.get('MUTATE_TEST_CMD', 'npx jest --forceExit --ci --coverage=false'))
@@ -112,45 +127,67 @@ timeout = int(os.environ.get('MUTATE_TIMEOUT', '180'))
 
 
 def write(text):
-    global next_stamp
-    path.write_text(text, encoding='utf-8')
-    os.utime(path, (next_stamp, next_stamp))
-    next_stamp += 2
-
-
-def restore():
-    write(original)
-
-
-def restore_final():
-    path.write_text(original, encoding='utf-8')
-    os.utime(path, ns=(original_stat.st_atime_ns, original_stat.st_mtime_ns))
+    global stamp
+    path.write_bytes(text.encode('utf-8'))
+    stamp = max(stamp, int(time.time())) + 1
+    os.utime(path, (stamp, stamp))
 
 
 def compiles(text):
     try:
-        compile(text, str(path), 'exec', dont_inherit=True)
+        compile(text.encode('utf-8'), str(path), 'exec', dont_inherit=True)
         return True
     except (SyntaxError, ValueError):
         return False
 
 
+at_work = None   # the run of the tests that is not over yet; 'starting' until its process is known
+too_early = 0   # the signal that came while it was starting: run_tests passes it on
+mutating = False   # from the backup until the file is back
+
+
+def stop(run):
+    try:
+        os.killpg(run.pid, signal.SIGKILL)   # npx starts sh, sh starts jest: stop them all
+    except (AttributeError, OSError):   # Windows has no killpg; or nothing is left
+        run.kill()
+
+
 def on_signal(signum, _frame):
-    restore_final()
-    backup.unlink(missing_ok=True)
-    sys.exit(128 + signum)
+    global too_early
+    if at_work == 'starting':
+        too_early = signum
+        return
+    if at_work:
+        stop(at_work)
+    if mutating:   # not backup.exists(): the tests may have cleaned it away (git clean), and nothing below runs after _exit
+        write(original)
+        backup.unlink(missing_ok=True)
+    os._exit(128 + signum)   # not sys.exit: Python can swallow its exception, and a second signal could cut off the last write below
 
 
 def run_tests():
     """Returns 'pass', 'fail', 'invalid', 'none' or 'hung'."""
+    global at_work
+    at_work = 'starting'
+    run = at_work = subprocess.Popen(
+        [*test_cmd, *paths], env=env, text=True, errors='replace', start_new_session=True,
+        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,   # our stdin is the list
+    )
+    if too_early:
+        on_signal(too_early, None)
     try:
-        run = subprocess.run(
-            [*test_cmd, *target.split()],
-            stdin=subprocess.DEVNULL, capture_output=True, text=True, env=env, timeout=timeout,   # our stdin is the list
-        )
-    except subprocess.TimeoutExpired:
-        return 'hung'
-    out = re.sub(r'\x1b\[[0-9;]*m', '', run.stdout + run.stderr)   # Vitest 4 and 5 colour their output in a pipe too
+        out = ''.join(run.communicate(timeout=timeout))
+    except subprocess.TimeoutExpired as late:
+        if run.poll() is None:
+            return 'hung'
+        # The tests have ended; a program that they left running holds their output open.
+        out = b''.join(part or b'' for part in (late.output, late.stderr)).decode(errors='replace')
+    finally:   # after a normal end too: a server left running would answer for the next mutation
+        stop(run)
+        run.wait()
+        at_work = None
+    out = re.sub(r'\x1b\[[0-9;]*m', '', out)   # Vitest 4 and 5 colour their output in a pipe too
     if no_tests_mark.search(out):
         return 'none'
     if run.returncode == 0:
@@ -160,26 +197,32 @@ def run_tests():
     return 'fail'
 
 
-baseline = run_tests()
-if baseline != 'pass':
-    sys.exit(f'baseline: the tests do not pass on the untouched file ({baseline}); nothing was mutated.')
-
-backup.write_text(original, encoding='utf-8')
 signal.signal(signal.SIGINT, on_signal)
 signal.signal(signal.SIGTERM, on_signal)
 if hasattr(signal, 'SIGHUP') and signal.getsignal(signal.SIGHUP) != signal.SIG_IGN:   # the terminal is closed; nohup ignores it
     signal.signal(signal.SIGHUP, on_signal)
 
-counts = {}
+baseline = run_tests()
+if baseline != 'pass':
+    sys.exit(f'baseline: the tests do not pass on the untouched file ({baseline}); nothing was mutated.')
+
+mutating = True
+backup.write_bytes(original.encode('utf-8'))
+verdicts = []
 survivors = []
 try:
     for raw in sys.stdin.read().splitlines():
         if not raw.strip():
             continue
+        if ' ==> ' not in raw and raw.endswith(' ==>'):   # a deletion whose last space an editor cut off
+            raw += ' '
         if ' ==> ' not in raw:
             verdict = 'BAD LINE'
         else:
-            old, new = [part.replace('\\n', '\n') for part in raw.split(' ==> ', 1)]
+            old, new = raw.split(' ==> ', 1)
+            if '\\n' not in old or old not in original:   # else that \n is in the code itself
+                end = newline if old.replace('\\n', newline) in original else '\n'   # some files have both kinds
+                old, new = [part.replace('\\n', end) for part in (old, new)]
             matches = original.count(old)
             if matches == 0:
                 verdict = 'NOT FOUND'
@@ -191,27 +234,30 @@ try:
                     result = 'invalid'   # a test that imports the file itself would only show up as failed
                 else:
                     write(mutated)
-                    try:
-                        result = run_tests()
-                    finally:
-                        restore()
+                    result = run_tests()
                 verdict = {
                     'fail': 'KILLED', 'hung': 'KILLED', 'pass': 'SURVIVED',
                     'invalid': 'INVALID', 'none': 'NO TESTS',
                 }[result]
                 if result == 'hung':
                     raw += '   [hung: counted as killed]'
-        counts[verdict] = counts.get(verdict, 0) + 1
+        verdicts.append(verdict)
         if verdict != 'KILLED':
             survivors.append(f'{verdict} | {raw}')
         print(f'{verdict:<10} |', raw, flush=True)
 finally:
-    restore_final()
+    write(original)
     backup.unlink(missing_ok=True)
+    mutating = False
 
-print('counts:', ', '.join(f'{k} {v}' for k, v in sorted(counts.items())) or 'no mutations')
+print('counts:', ', '.join(f'{v} {verdicts.count(v)}' for v in sorted(set(verdicts))) or 'no mutations')
 if survivors:
     print('not killed:')
     for line in survivors:
         print('  ' + line)
-sys.exit(0 if counts and set(counts) == {'KILLED'} else 1)
+sys.stdout.flush()
+closing = run_tests() if 'KILLED' in verdicts else 'pass'
+if closing != 'pass':
+    sys.exit(f'the tests no longer pass on the restored file ({closing}): probably a run left something behind (a server, a lock, '
+             'a test database), or a server they need was stopped. A rule that is KILLED above may not be guarded. Clean up and run again.')
+sys.exit(0 if set(verdicts) == {'KILLED'} else 1)

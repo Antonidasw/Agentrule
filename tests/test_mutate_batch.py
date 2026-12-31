@@ -78,6 +78,38 @@ if 'BROKEN' in pathlib.Path('rule.js').read_text():
     getattr(sys, os.environ.get('FAKE_STREAM', 'stderr')).write(pathlib.Path('recording.txt').read_text(encoding='utf-8'))
     sys.exit(1)
 '''
+# Runs the tool and sends it a signal at a moment that is hard to hit from outside.
+UNLUCKY = '''
+import os, pathlib, signal, subprocess, sys
+moment, tool = sys.argv.pop(1), sys.argv.pop(1)
+write_bytes, start, free, writes = pathlib.Path.write_bytes, subprocess.Popen.__init__, subprocess.Popen.__del__, []
+
+
+def write(path, data):
+    if path.name == 'rule.js' and b'BROKEN' not in data:
+        writes.append(path)
+        if moment == f'write {len(writes)}':   # the file is open, so it is empty
+            path.open('wb').close()
+            os.kill(os.getpid(), signal.SIGTERM)
+    return write_bytes(path, data)
+
+
+def started(run, *args, **options):
+    start(run, *args, **options)
+    if moment == 'started' and 'BROKEN' in pathlib.Path('rule.js').read_text():   # the script does not know the process yet
+        pathlib.Path('child.pid').write_text(str(run.pid))
+        os.kill(os.getpid(), signal.SIGTERM)
+
+
+def freed(run):
+    if moment == 'freed' and 'BROKEN' in pathlib.Path('rule.js').read_text():
+        os.kill(os.getpid(), signal.SIGTERM)
+    free(run)
+
+
+pathlib.Path.write_bytes, subprocess.Popen.__init__, subprocess.Popen.__del__ = write, started, freed
+exec(compile(open(tool, encoding='utf-8').read(), tool, 'exec'))
+'''
 
 
 class MutateBatch(unittest.TestCase):
@@ -95,6 +127,19 @@ class MutateBatch(unittest.TestCase):
             env={**os.environ, 'PYTHONIOENCODING': 'utf-8', 'MUTATE_TEST_CMD': f'"{sys.executable}" {runner}', **env},
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         )
+
+    def left_running(self):
+        """Whether the process of child.pid still runs a few seconds later; a zombie does not run."""
+        pid = (self.dir / 'child.pid').read_text().strip()
+        self.assertRegex(pid, '^[0-9]+$')
+        end = time.time() + 5
+        while True:
+            state = subprocess.run(['ps', '-o', 'stat=', '-p', pid], stdout=subprocess.PIPE, text=True).stdout
+            if not state.strip() or state.startswith('Z'):
+                return False
+            if time.time() > end:
+                return True
+            time.sleep(0.05)
 
     def check(self, target, file, mutations, runner='-m unittest', **env):
         """Returns the exit code, the verdicts in order, and everything that was printed."""
@@ -115,7 +160,6 @@ class MutateBatch(unittest.TestCase):
                 ])
                 self.assertEqual((code, verdicts), (1, ['KILLED', 'SURVIVED', 'INVALID', 'NOT FOUND', 'BAD LINE']), out)
                 self.unchanged()
-                self.assertEqual((self.dir / 'rule.py').stat().st_mtime, 1000000000)
         self.assertEqual(self.check('test_rule', 'rule.py', ['n <= LIMIT ==> n < LIMIT'])[0], 0)
         self.assertEqual(self.check('test_rule', 'rule.py', [])[0], 1, 'no mutation proves nothing')
 
@@ -132,8 +176,11 @@ class MutateBatch(unittest.TestCase):
     def test_python_that_does_not_compile_is_invalid_wherever_it_is_imported(self):
         (self.dir / 'test_rule.py').write_text(
             UNITTEST.replace('import rule\n', '').replace('        self.assertTrue', '        import rule\n        self.assertTrue'))
-        code, verdicts, out = self.check('test_rule', 'rule.py', ['return n <= LIMIT ==> return n <=', 'n <= LIMIT ==> n < LIMIT'])
-        self.assertEqual((code, verdicts), (1, ['INVALID', 'KILLED']), out)
+        for mark in (b'', b'\xef\xbb\xbf'):   # some editors on Windows put a byte order mark in front
+            with self.subTest(mark):
+                (self.dir / 'rule.py').write_bytes(mark + RULE.encode())
+                code, verdicts, out = self.check('test_rule', 'rule.py', ['return n <= LIMIT ==> return n <=', 'n <= LIMIT ==> n < LIMIT'])
+                self.assertEqual((code, verdicts), (1, ['INVALID', 'KILLED']), out)
 
     @unittest.skipUnless(importlib.util.find_spec('pytest'), 'pytest is not installed')
     def test_pytest_with_the_module_imported_by_conftest(self):
@@ -214,8 +261,8 @@ class MutateBatch(unittest.TestCase):
 
     def test_a_run_that_is_stopped_puts_the_file_back(self):
         (self.dir / 'recording.txt').write_text('a test failed\n')
-        for signum in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
-            with self.subTest(signum):
+        for signum, cleaned in ((signal.SIGINT, False), (signal.SIGTERM, False), (signal.SIGHUP, False), (signal.SIGTERM, True)):
+            with self.subTest(signum, cleaned=cleaned):
                 run = self.start('', 'rule.js', 'fake.py', FAKE_SLEEP='1')
                 run.stdin.write('5 ==> BROKEN\n')
                 run.stdin.close()
@@ -223,10 +270,158 @@ class MutateBatch(unittest.TestCase):
                 while 'BROKEN' not in (self.dir / 'rule.js').read_text():
                     self.assertLess(time.time(), end)
                     time.sleep(0.02)
+                if cleaned:   # a test script that runs git clean takes the backup away
+                    (self.dir / 'rule.js.mutate-orig').unlink()
                 run.send_signal(signum)
                 self.assertEqual(run.wait(timeout=30), 128 + signum)
                 run.stdout.close()
                 self.unchanged('rule.js', 'const LIMIT = 5;\n')
+
+    def test_a_signal_at_an_unlucky_moment_still_ends_it_with_the_file_back(self):
+        (self.dir / 'recording.txt').write_text('a test failed\n')
+        (self.dir / 'unlucky.py').write_text(UNLUCKY)
+        # A closed terminal sends two signals: the second one comes while the file is written back, the first or the next time.
+        for moment in ('write 1', 'write 2', 'freed'):
+            with self.subTest(moment):
+                run = subprocess.Popen(
+                    [sys.executable, 'unlucky.py', moment, str(TOOL), '', 'rule.js'], cwd=self.dir, text=True,
+                    env={**os.environ, 'MUTATE_TEST_CMD': f'"{sys.executable}" fake.py', 'FAKE_SLEEP': '0.5'},
+                    stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                run.stdin.write('5 ==> BROKEN\n' * 2)
+                run.stdin.close()
+                end = time.time() + 30
+                while 'BROKEN' not in (self.dir / 'rule.js').read_text():
+                    self.assertLess(time.time(), end)
+                    time.sleep(0.02)
+                if moment != 'freed':
+                    run.terminate()
+                self.assertEqual(run.wait(timeout=30), 128 + signal.SIGTERM)
+                self.unchanged('rule.js', 'const LIMIT = 5;\n')
+
+    def test_a_signal_while_the_tests_are_being_started_stops_them_too(self):
+        (self.dir / 'unlucky.py').write_text(UNLUCKY)
+        (self.dir / 'test.sh').write_text('grep BROKEN rule.js || exit 0\nexec sleep 300\n')
+        run = subprocess.run(
+            [sys.executable, 'unlucky.py', 'started', str(TOOL), '', 'rule.js'], cwd=self.dir, input='5 ==> BROKEN\n', text=True,
+            env={**os.environ, 'MUTATE_TEST_CMD': 'sh test.sh'}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
+        self.assertEqual(run.returncode, 128 + signal.SIGTERM)
+        self.assertFalse(self.left_running())
+        self.unchanged('rule.js', 'const LIMIT = 5;\n')
+
+    @unittest.skipUnless(shutil.which('make'), 'make is not installed')
+    def test_a_build_tool_builds_every_mutation_and_the_restored_file(self):
+        (self.dir / 'Makefile').write_text('built.js: rule.js\n\tcp rule.js built.js\n')
+        # The first build ends later than the script started: a mutation must still be newer than what that build left.
+        (self.dir / 'test.sh').write_text('[ -e built.js ] || sleep 2.2\nmake built.js || exit 2\n! grep BROKEN built.js\n')
+        code, verdicts, out = self.check('', 'rule.js', ['5 ==> BROKEN', '5 ==> 6'], '', MUTATE_TEST_CMD='sh test.sh')
+        self.assertEqual((code, verdicts), (1, ['KILLED', 'SURVIVED']), out)
+        subprocess.run(['make', '-s', 'built.js'], cwd=self.dir, check=True, stderr=subprocess.DEVNULL)
+        self.assertEqual((self.dir / 'built.js').read_text(), 'const LIMIT = 5;\n', 'the program built from the last broken rule is still there')
+
+    def test_a_program_that_keeps_its_own_pyc_never_runs_an_earlier_mutation(self):
+        (self.dir / 'test_rule.py').write_text(UNITTEST.replace('import rule\n', 'import subprocess, sys\n').replace(
+            'self.assertTrue(rule.allowed(5))\n        self.assertFalse(rule.allowed(6))',
+            'subprocess.run([sys.executable, "-c", "import rule; assert rule.allowed(5) and not rule.allowed(6)"], env={}, check=True)'))
+        code, verdicts, out = self.check('test_rule', 'rule.py', ['n <= LIMIT ==> n >= LIMIT', 'n > 1000 ==> n < 1000'] * 4)
+        self.assertEqual((code, verdicts), (1, ['KILLED', 'SURVIVED'] * 4), out)
+
+    def test_the_file_comes_back_byte_for_byte(self):
+        (self.dir / 'recording.txt').write_text('a test failed\n')
+        for name, content in {
+            'Windows': b'\xef\xbb\xbfconst LIMIT = 5;\r\nconst NAME = "\xe5\xae\xb3";\r\n',
+            'one line pasted from Windows': b'const LIMIT = 5;\nconst NAME = 1;\r\n',
+            'one line pasted into a file from Windows': b'const LIMIT = 5;\nconst NAME = 1;\r\ngo();\r\n',
+        }.items():
+            with self.subTest(name):
+                (self.dir / 'rule.js').write_bytes(content)
+                code, verdicts, out = self.check('', 'rule.js', ['5;\\nconst ==> 5;\\nBROKEN'], 'fake.py')
+                self.assertEqual((code, verdicts), (0, ['KILLED']), out)
+                self.assertEqual((self.dir / 'rule.js').read_bytes(), content)
+
+    def test_lines_that_are_easy_to_get_wrong(self):
+        (self.dir / 'recording.txt').write_text('a test failed\n')
+        (self.dir / 'rule.js').write_text("a.join('\\n'); go(); go();\n")
+        code, verdicts, out = self.check('', 'rule.js', [
+            "join('\\n') ==> join('BROKEN\\n')",   # that backslash-n is in the code itself, on both sides
+            'go(); go(); ==> go(); // ==>',   # the new text ends like a deletion
+            ' go(); ==>',   # a deletion, its last space cut off by an editor
+        ], 'fake.py')
+        self.assertEqual(verdicts, ['KILLED', 'SURVIVED', 'SURVIVED'], out)
+        self.assertEqual((self.dir / 'runs.log').read_text().splitlines()[-4:-1], [   # the last run is on the restored file
+            "a.join('BROKEN\\n'); go(); go();", "a.join('\\n'); go(); // ==>", "a.join('\\n'); go();"])
+
+    def test_output_that_is_not_utf8_and_a_test_path_with_a_space(self):
+        (self.dir / 'my tests').mkdir()
+        (self.dir / 'runner.py').write_text(
+            'import pathlib, sys\nassert sys.argv[1:] == ["my tests"]\nsys.stdout.buffer.write(b"\\xff\\xfe\\n")\n'
+            'sys.exit("BROKEN" in pathlib.Path("rule.js").read_text())\n')
+        code, verdicts, out = self.check('my tests', 'rule.js', ['5 ==> BROKEN'], 'runner.py')
+        self.assertEqual((code, verdicts), (0, ['KILLED']), out)
+
+    def test_nothing_that_the_tests_started_is_left_running(self):
+        (self.dir / 'test.sh').write_text('grep BROKEN rule.js || exit 0\nsleep 300 &\necho $! > child.pid\nwait\n')
+        code, verdicts, out = self.check('', 'rule.js', ['5 ==> BROKEN'], '', MUTATE_TEST_CMD='sh test.sh', MUTATE_TIMEOUT='1')
+        self.assertEqual((code, verdicts), (0, ['KILLED']), out)
+        self.assertIn('hung', out)
+        self.assertFalse(self.left_running(), 'after a mutation that hangs')
+        hangs = (self.dir / 'test.sh').read_text()
+        (self.dir / 'test.sh').write_text('grep BROKEN rule.js || exit 0\nsleep 300 > server.log 2>&1 &\necho $! > child.pid\nexit 1\n')
+        code, verdicts, out = self.check('', 'rule.js', ['5 ==> BROKEN'], '', MUTATE_TEST_CMD='sh test.sh')
+        self.assertEqual((code, verdicts), (0, ['KILLED']), out)
+        self.assertFalse(self.left_running(), 'after a test that failed before it stopped its server')
+        (self.dir / 'test.sh').write_text(hangs)
+        for stopped, text in {'in a mutation': 'const LIMIT = 5;\n', 'in the first run, on the untouched file': 'BROKEN\n'}.items():
+            with self.subTest(stopped):
+                (self.dir / 'child.pid').unlink()
+                (self.dir / 'rule.js').write_text(text)
+                before = (self.dir / 'rule.js').stat().st_mtime_ns
+                run = self.start('', 'rule.js', '', MUTATE_TEST_CMD='sh test.sh')
+                run.stdin.write('5 ==> BROKEN\n')
+                run.stdin.close()
+                end = time.time() + 30
+                while not (self.dir / 'child.pid').exists() or not (self.dir / 'child.pid').read_text().strip():
+                    self.assertLess(time.time(), end)
+                    time.sleep(0.02)
+                run.terminate()
+                self.assertEqual(run.wait(timeout=30), 128 + signal.SIGTERM)
+                run.stdout.close()
+                self.assertFalse(self.left_running())
+                self.unchanged('rule.js', text)
+                self.assertEqual((self.dir / 'rule.js').stat().st_mtime_ns == before, text == 'BROKEN\n', 'a new time only after a mutation')
+
+    def test_a_server_that_the_first_run_left_does_not_answer_for_a_mutation(self):
+        (self.dir / 'test.sh').write_text(
+            'sleep 0.3\n[ -e child.pid ] && ps -o stat= -p $(cat child.pid) | grep -q "^[^Z]" && exit 0\n'   # it still has the code as it was
+            'sleep 300 > server.log 2>&1 &\necho $! > child.pid\n! grep BROKEN rule.js\n')
+        code, verdicts, out = self.check('', 'rule.js', ['5 ==> BROKEN'], '', MUTATE_TEST_CMD='sh test.sh')
+        self.assertEqual((code, verdicts), (0, ['KILLED']), out)
+        self.assertFalse(self.left_running(), 'after the last run')
+
+    def test_a_failed_test_that_spoils_the_runs_after_it_is_reported(self):
+        (self.dir / 'test.sh').write_text('[ -e lock ] && exit 1\ngrep BROKEN rule.js || exit 0\ntouch lock\nexit 1\n')
+        code, verdicts, out = self.check('', 'rule.js', ['5 ==> BROKEN', '5 ==> 6'], '', MUTATE_TEST_CMD='sh test.sh')
+        self.assertEqual((code, verdicts), (1, ['KILLED', 'KILLED']), out)
+        self.assertIn('no longer pass', out)
+
+    def test_a_file_changed_after_the_last_mutation_is_left_alone(self):
+        (self.dir / 'test.sh').write_text('grep BROKEN rule.js && touch broke && exit 1\n[ -e broke ] || exit 0\ntouch closing\nexec sleep 300\n')
+        run = self.start('', 'rule.js', '', MUTATE_TEST_CMD='sh test.sh')
+        run.stdin.write('5 ==> BROKEN\n')
+        run.stdin.close()
+        end = time.time() + 30
+        while not (self.dir / 'closing').exists():
+            self.assertLess(time.time(), end)
+            time.sleep(0.02)
+        (self.dir / 'rule.js').write_text('newer work\n')
+        run.terminate()
+        self.assertEqual(run.wait(timeout=30), 128 + signal.SIGTERM)
+        run.stdout.close()
+        self.assertEqual((self.dir / 'rule.js').read_text(), 'newer work\n')
+
+    def test_tests_that_passed_are_not_hung_when_a_program_they_left_holds_the_output(self):
+        (self.dir / 'test.sh').write_text('grep BROKEN rule.js && sleep 300 &\nexit 0\n')
+        code, verdicts, out = self.check('', 'rule.js', ['5 ==> BROKEN'], '', MUTATE_TEST_CMD='sh test.sh', MUTATE_TIMEOUT='1')
+        self.assertEqual((code, verdicts), (1, ['SURVIVED']), out)
 
     def test_a_backup_of_a_run_that_died_stops_the_next_one(self):
         (self.dir / 'rule.py.mutate-orig').write_text(RULE)

@@ -1,13 +1,13 @@
 # What If? — {{PROJECT}} AI Code Review Playbook
 
-> A **standing playbook and checklist** for every layer of AI reviewer ({{REVIEW_LAYERS}}). It is not the report of one review. For each review, first instantiate the scope, then pick the items that fit the risk.
+> A **standing playbook and checklist** for every layer of AI reviewer (`RULE.md` section 17 item 1 lists them). It is not the report of one review. For each review, first instantiate the scope, then pick the items that fit the risk.
 >
-> Goal: review in isolation and adversarially, by asking "what if…?", to find correctness, security, identity, state, workflow and release risks early. You do not have to scan the whole repository mechanically every time. First fix the trust boundaries, and keep reproducible evidence for every conclusion.
+> Goal: review in isolation and adversarially, by asking "what if…?", to find correctness, security, identity, state, workflow and release risks early. You do not have to scan the whole repository mechanically every time. First establish the trust boundaries, and keep reproducible evidence for every conclusion.
 >
 > Source: the Agentrule template. §5.8 lists problem classes that **really happened** across projects; §5.9 lists this project's own. The process (who goes first, when to stop) is in section 17 of `RULE.md`; script usage is in `docs/reviews/tools/README.md`. This file is authoritative; `docs/whatif.ZH.md` is its Chinese parallel. Change both in the same commit; on conflict, the English wins.
 
 <!-- Template note (delete after adoption): {{…}} are placeholders; "[PROJECT FILL-IN]" marks a section to write for the project.
-     §1 "This project's environment", the invariants in §4, §5.9 and §8.3 must be written for the project; the rest is generic. Mark items that do not apply "N/A"; do not delete them (the numbers in §5.8 are referenced). Only the platform subsections in §7 that this project does not use may be deleted whole. -->
+     §1 "This project's environment", the invariants in §4, §5.9 and §8.3 must be written for the project; the rest is generic. Leave items that do not apply as they are, neither deleted nor renumbered (other files cite the numbers), and name the sections that never apply, with the reason, in §1 "This project's environment". Only the platform subsections in §7 that this project does not use may be deleted whole. -->
 
 ## 0. Reviewer operating contract
 
@@ -39,6 +39,7 @@ The reviewer must:
 - [ ] **Do not take the author's word.** "All tests green" and "fixed" are claims, not evidence.
 - [ ] **Findings first.** Problems first, ordered by severity; then the test summary and the verdict.
 - [ ] **Review the final state.** Do not read only the patch: read the final code of the whole affected function, its callers, the target screen or endpoint, data keys, caches and error paths.
+- [ ] **Look for a second copy.** For every new function, hook, constant or component, search the repository for one that already does the job, by name and by behaviour. A second implementation of a rule is a finding: name both places and say which later change would miss one of them. Two copies that already differ are the serious case. Tests do not show it.
 - [ ] **Require a really reachable path.** A setter that can clear state does not mean the user can do it through the UI/API. Check entry points, navigation, permissions, controls and the way back.
 - [ ] **Passing tests do not overturn a counterexample.** If existing tests are all green but the error reproduces reliably, the counterexample wins; point out the test coverage gap.
 - [ ] **Control the scope.** Focus on the change, its direct call chain, trust boundaries and invariants it may break (audits excepted).
@@ -73,9 +74,9 @@ Pick the tier from the table. A higher tier is always allowed; **a lower tier ne
 
 | Change | Required | May skip (but list them under "Not covered") |
 |---|---|---|
-| L2 screens / copy / styles only | §5.1 / §5.2 / §5.6 + i18n parity | §5.5, §5.7, the full §6 matrix, §7 |
-| Touches L1 (adapters, mocks, write cores, data keys, pure functions with rules, deep-link params, time, shared components) | The row above + §5.3 / §5.4 / §5.5 / §5.8 / §5.9 | The full §6 matrix (check only the touched categories), §7 |
-| L0, dependencies, native or deployment config, sign-in, push, persistence, idempotent-write semantics | Everything: §5 + §6 item by item + §7 | None |
+| L2 only: screens, copy, styles; without a user interface, a command, handler or job | §5.1 / §5.2 / §5.8 / §5.9 / §5.10; with a user interface also §5.6 + i18n parity, without one §5.3 / §5.4 | The rest of §5, the full §6 matrix, §7 |
+| Touches L1 (adapters, mocks, write cores, data keys, pure functions with rules, deep-link params, time, shared components) | The row above + §5.3 / §5.4 / §5.5 | §5.7, the full §6 matrix (check only the touched categories), §7 |
+| L0, sign-in, personal data, location, push, persistence, idempotent-write semantics, dependencies, native or deployment config, release | Everything: §5 + §6 item by item + §7 | None |
 | Repository audit | Set by the audit contract; §6 item by item is required | None |
 
 This table sets the **default depth**, not the ceiling. When you find a suspicious lead, go deeper on the spot.
@@ -91,7 +92,7 @@ This table sets the **default depth**, not the ceiling. When you find a suspicio
 - [ ] Look for unexpected generated files, lockfile changes, credentials, certificates, large files or unrelated refactors.
 - [ ] A re-review verifies each finding from the last round (CLOSED / PARTIAL / OPEN / REGRESSED). Do not believe a new commit message alone.
 - [ ] Line numbers come from the exact object, for example `git show <object>:path | nl -ba`.
-- [ ] Run tests in a detached worktree (dependencies may be symlinked). Tell infrastructure failures from product-code failures.
+- [ ] When you run tests, do it in a detached worktree (dependencies may be symlinked). Tell infrastructure failures from product-code failures.
 
 ### Branch snapshot / repository audit
 
@@ -208,7 +209,7 @@ For every finding, look in the same change and the same batch of commits for cod
 
 Official reference: [OWASP Top 10:2025](https://owasp.org/Top10/2025/). Here it is mapped onto the client, the API, local data, the cloud and release. It does not replace full threat modelling, MASVS / ASVS or penetration testing.
 
-**The full A01–A10 matrix is required in only two cases**: ① a repository security audit; ② a change that touches sign-in, personal data, location, push, persistence, dependencies, native or deployment config, or release (the third tier in §2.1). Then each item may only be marked as:
+**The full A01–A10 matrix is required in only two cases**: ① a repository security audit; ② a change in the third tier of §2.1 (L0, sign-in, personal data and the rest of that row). Then each item may only be marked as:
 
 - `CHECKED — no finding`: the relevant attack surface was checked and no problem was found;
 - `FINDING #n`: links to the finding;
@@ -223,6 +224,7 @@ Official reference: [OWASP Top 10:2025](https://owasp.org/Top10/2025/). Here it 
 - [ ] After swapping a resource id, can you read or write someone else's data? (The mock should also refuse, per the contract, or tests will miss it.)
 - [ ] Deep links, route restoration, hidden buttons and direct API calls cannot bypass permissions; database security rules (such as Firestore rules) agree with the server-side checks.
 - [ ] A refusal fails closed; error messages do not leak whether a resource exists.
+- [ ] Server code that fetches an address a caller supplies (webhooks, link previews, image proxies, imports): host allow-list where the hosts are known in advance, every redirect checked again, internal and cloud metadata addresses always refused (SSRF, part of A01 since the 2025 list).
 
 ### A02 — Security Misconfiguration
 
@@ -285,7 +287,7 @@ Official reference: [OWASP Top 10:2025](https://owasp.org/Top10/2025/). Here it 
 
 ## 7. Platform supplements
 
-Review only the platforms this project uses; delete the rest.
+[PROJECT FILL-IN] Keep only the platforms this project uses and delete the other subsections; then delete this line.
 
 ### 7.1 Mobile
 
@@ -380,7 +382,7 @@ mode / scope / baseline / exclusions (three or four lines)
 ## Residual risk
 ## Not covered
 ## Verdict
-APPROVE / APPROVE WITH FIXES (list the numbers) / REJECT, with a one-line reason
+APPROVE / APPROVE WITH FIXES / REJECT, with a one-line reason and the numbers that must be fixed
 ```
 
 When there are no findings, write `No findings.`, but still list the scope checked, the evidence and the unverified items.

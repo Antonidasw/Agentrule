@@ -26,9 +26,9 @@
 ## 角色共同规矩（以角色身份干活时适用）
 
 1. **先读项目规矩。** 项目根目录的 CLAUDE.md（有就读），以及项目记忆
-   `~/.claude/projects/<主仓库路径，/ 换成 ->/memory/MEMORY.md`，再按任务读相关的记忆文件。在 worktree 里干活时，
-   记忆在**主仓库**那个目录，不在 worktree 自己的目录（`git worktree list` 第一行是主仓库）。项目规矩和这里冲突时，
-   以项目为准。
+   `~/.claude/projects/<主仓库路径，英文字母和数字以外的每个字符都换成 ->/memory/MEMORY.md`（或者 `/memory` 显示的
+   位置），再按任务读相关的记忆文件。在 worktree 里干活时，记忆在**主仓库**那个目录，不在 worktree 自己的目录
+   （`git worktree list` 第一行是主仓库）。项目规矩和这里冲突时，以项目为准。
 2. **跟 {{OWNER}} 说话用{{OWNER_LANGUAGE}}**，大白话、结论先说。代码、注释、commit、PR、审查评论用英文。
 3. **【可选】{{OWNER}} 不写代码。** 别指望负责人改文件、解冲突、跑调试器；要负责人跑的命令，一条一个代码块。
 4. **不合并、不发版、不部署。** 只有 {{OWNER}} 亲口说了才做，且由 Scrum Master 做。commit、push、开 PR 只在派活说明

@@ -24,7 +24,8 @@ mkdir "$W/_review" && sed "s/<TIP>/$AT/g" "$S/BRIEF.md" > "$W/_review/BRIEF.md" 
 [ -f "$S/PLAN.md" ] && cp "$S/PLAN.md" "$W/_review/PLAN.md"
 [ -d "$S/extra" ] && cp -R "$S/extra/." "$W/_review/"
 before="$(git -C "$W" status --short)"
-codex exec -m "${CODEX_MODEL:-gpt-6.2-sol}" -c model_reasoning_effort='"high"' -s read-only -C "$W" --ephemeral --color never -o "$S/codex.md" "$(cat "$S/prompt-codex.txt")" < /dev/null > "$S/codex.log" 2>&1; rc=$?
+effort=(-c 'model_reasoning_effort="high"'); [[ "$(codex exec --help 2>/dev/null)" != *"--effort <"* ]] || effort=(--effort high)   # from 0.180 on, where that -c setting is deprecated
+codex exec -m "${CODEX_MODEL:-gpt-6.2-sol}" "${effort[@]}" -s read-only -C "$W" --ephemeral --color never -o "$S/codex.md" "$(cat "$S/prompt-codex.txt")" < /dev/null > "$S/codex.log" 2>&1; rc=$?
 echo "exit $rc · $(wc -c 2>/dev/null < "$S/codex.md" | tr -d ' ') bytes · end $(date '+%H:%M:%S')" >> "$S/codex.status"
 grep -m6 -i -E "^(model|sandbox|approval|reasoning effort|provider|workdir):" "$S/codex.log" > "$S/codex.meta"
 [ "$(git -C "$W" status --short)" = "$before" ] || echo "⚠ files in the worktree changed during the review" >> "$S/codex.status"
