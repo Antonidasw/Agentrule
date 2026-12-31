@@ -115,7 +115,6 @@ class MutateBatch(unittest.TestCase):
                 ])
                 self.assertEqual((code, verdicts), (1, ['KILLED', 'SURVIVED', 'INVALID', 'NOT FOUND', 'BAD LINE']), out)
                 self.unchanged()
-                self.assertEqual((self.dir / 'rule.py').stat().st_mtime, 1000000000)
         self.assertEqual(self.check('test_rule', 'rule.py', ['n <= LIMIT ==> n < LIMIT'])[0], 0)
         self.assertEqual(self.check('test_rule', 'rule.py', [])[0], 1, 'no mutation proves nothing')
 
@@ -132,8 +131,11 @@ class MutateBatch(unittest.TestCase):
     def test_python_that_does_not_compile_is_invalid_wherever_it_is_imported(self):
         (self.dir / 'test_rule.py').write_text(
             UNITTEST.replace('import rule\n', '').replace('        self.assertTrue', '        import rule\n        self.assertTrue'))
-        code, verdicts, out = self.check('test_rule', 'rule.py', ['return n <= LIMIT ==> return n <=', 'n <= LIMIT ==> n < LIMIT'])
-        self.assertEqual((code, verdicts), (1, ['INVALID', 'KILLED']), out)
+        for mark in (b'', b'\xef\xbb\xbf'):   # some editors on Windows put a byte order mark in front
+            with self.subTest(mark):
+                (self.dir / 'rule.py').write_bytes(mark + RULE.encode())
+                code, verdicts, out = self.check('test_rule', 'rule.py', ['return n <= LIMIT ==> return n <=', 'n <= LIMIT ==> n < LIMIT'])
+                self.assertEqual((code, verdicts), (1, ['INVALID', 'KILLED']), out)
 
     @unittest.skipUnless(importlib.util.find_spec('pytest'), 'pytest is not installed')
     def test_pytest_with_the_module_imported_by_conftest(self):
@@ -214,8 +216,8 @@ class MutateBatch(unittest.TestCase):
 
     def test_a_run_that_is_stopped_puts_the_file_back(self):
         (self.dir / 'recording.txt').write_text('a test failed\n')
-        for signum in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
-            with self.subTest(signum):
+        for signum, cleaned in ((signal.SIGINT, False), (signal.SIGTERM, False), (signal.SIGHUP, False), (signal.SIGTERM, True)):
+            with self.subTest(signum, cleaned=cleaned):
                 run = self.start('', 'rule.js', 'fake.py', FAKE_SLEEP='1')
                 run.stdin.write('5 ==> BROKEN\n')
                 run.stdin.close()
@@ -223,10 +225,62 @@ class MutateBatch(unittest.TestCase):
                 while 'BROKEN' not in (self.dir / 'rule.js').read_text():
                     self.assertLess(time.time(), end)
                     time.sleep(0.02)
+                if cleaned:   # a test script that runs git clean takes the backup away
+                    (self.dir / 'rule.js.mutate-orig').unlink()
                 run.send_signal(signum)
                 self.assertEqual(run.wait(timeout=30), 128 + signum)
                 run.stdout.close()
                 self.unchanged('rule.js', 'const LIMIT = 5;\n')
+
+    @unittest.skipUnless(shutil.which('make'), 'make is not installed')
+    def test_a_build_tool_builds_every_mutation_and_the_restored_file(self):
+        (self.dir / 'Makefile').write_text('built.js: rule.js\n\tcp rule.js built.js\n')
+        # The first build ends later than the script started: a mutation must still be newer than what that build left.
+        (self.dir / 'test.sh').write_text('[ -e built.js ] || sleep 2.2\nmake built.js || exit 2\n! grep BROKEN built.js\n')
+        code, verdicts, out = self.check('', 'rule.js', ['5 ==> BROKEN', '5 ==> 6'], '', MUTATE_TEST_CMD='sh test.sh')
+        self.assertEqual((code, verdicts), (1, ['KILLED', 'SURVIVED']), out)
+        subprocess.run(['make', '-s', 'built.js'], cwd=self.dir, check=True, stderr=subprocess.DEVNULL)
+        self.assertEqual((self.dir / 'built.js').read_text(), 'const LIMIT = 5;\n', 'the program built from the last broken rule is still there')
+
+    def test_a_program_that_keeps_its_own_pyc_never_runs_an_earlier_mutation(self):
+        (self.dir / 'test_rule.py').write_text(UNITTEST.replace('import rule\n', 'import subprocess, sys\n').replace(
+            'self.assertTrue(rule.allowed(5))\n        self.assertFalse(rule.allowed(6))',
+            'subprocess.run([sys.executable, "-c", "import rule; assert rule.allowed(5) and not rule.allowed(6)"], env={}, check=True)'))
+        code, verdicts, out = self.check('test_rule', 'rule.py', ['n <= LIMIT ==> n >= LIMIT', 'n > 1000 ==> n < 1000'] * 4)
+        self.assertEqual((code, verdicts), (1, ['KILLED', 'SURVIVED'] * 4), out)
+
+    def test_the_file_comes_back_byte_for_byte(self):
+        (self.dir / 'recording.txt').write_text('a test failed\n')
+        for name, content in {
+            'Windows': b'\xef\xbb\xbfconst LIMIT = 5;\r\nconst NAME = "\xe5\xae\xb3";\r\n',
+            'one line pasted from Windows': b'const LIMIT = 5;\nconst NAME = 1;\r\n',
+            'one line pasted into a file from Windows': b'const LIMIT = 5;\nconst NAME = 1;\r\ngo();\r\n',
+        }.items():
+            with self.subTest(name):
+                (self.dir / 'rule.js').write_bytes(content)
+                code, verdicts, out = self.check('', 'rule.js', ['5;\\nconst ==> 5;\\nBROKEN'], 'fake.py')
+                self.assertEqual((code, verdicts), (0, ['KILLED']), out)
+                self.assertEqual((self.dir / 'rule.js').read_bytes(), content)
+
+    def test_lines_that_are_easy_to_get_wrong(self):
+        (self.dir / 'recording.txt').write_text('a test failed\n')
+        (self.dir / 'rule.js').write_text("a.join('\\n'); go(); go();\n")
+        code, verdicts, out = self.check('', 'rule.js', [
+            "join('\\n') ==> join('BROKEN\\n')",   # that backslash-n is in the code itself, on both sides
+            'go(); go(); ==> go(); // ==>',   # the new text ends like a deletion
+            ' go(); ==>',   # a deletion, its last space cut off by an editor
+        ], 'fake.py')
+        self.assertEqual(verdicts, ['KILLED', 'SURVIVED', 'SURVIVED'], out)
+        self.assertEqual((self.dir / 'runs.log').read_text().splitlines()[-3:], [
+            "a.join('BROKEN\\n'); go(); go();", "a.join('\\n'); go(); // ==>", "a.join('\\n'); go();"])
+
+    def test_output_that_is_not_utf8_and_a_test_path_with_a_space(self):
+        (self.dir / 'my tests').mkdir()
+        (self.dir / 'runner.py').write_text(
+            'import pathlib, sys\nassert sys.argv[1:] == ["my tests"]\nsys.stdout.buffer.write(b"\\xff\\xfe\\n")\n'
+            'sys.exit("BROKEN" in pathlib.Path("rule.js").read_text())\n')
+        code, verdicts, out = self.check('my tests', 'rule.js', ['5 ==> BROKEN'], 'runner.py')
+        self.assertEqual((code, verdicts), (0, ['KILLED']), out)
 
     def test_a_backup_of_a_run_that_died_stops_the_next_one(self):
         (self.dir / 'rule.py.mutate-orig').write_text(RULE)
