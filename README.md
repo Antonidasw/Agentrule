@@ -164,7 +164,10 @@ config; `~/.claude/settings.json` on the owner's machines makes it ask before ev
   confirmation; list as L0 or L1 those that need more. A bug fix takes the zone of the file it is in (§4.3 is your own
   list: change that line there yourself). §5: fixing a verified review finding is covered by the confirmation of the
   change it was found in, in the same files; the review archive no longer counts towards the limits. §17: a batch that
-  no model layer has reviewed has not passed. Playbook: a check for a second implementation of the same rule, SSRF, a
+  no model layer has reviewed has not passed. §5.4: when production is broken and the owner calls an emergency, one
+  confirmation is enough and the review may follow the push. §1: where rules and code disagree, the code says what is,
+  the rules say what to do. §17: when the owner says there is no Claude session, another AI may run the pipeline.
+  `AGENTS.md` changed with them. Playbook: a check for a second implementation of the same rule, SSRF, a
   review depth for projects without a user interface; personal data, location and releases get the full depth. The model
   layers read the rules as they were before the change. The mutation checker puts a file back byte for byte, with a time
   that makes `make`, `cargo` and `tsc -b` build it again; it stops tests that are still running and, as far as it can,

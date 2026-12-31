@@ -50,7 +50,9 @@ For DeepSeek, Kimi and Gemini add the same sentences as in a first review.
 
 ## Layer 0 — the independent tester (人间清醒阿哥, a Claude subagent)
 
-Not a runner: dispatch the `qingxing-age` subagent with a brief like this:
+Not a runner: dispatch the `qingxing-age` subagent with a brief like this. Where another AI runs the pipeline (RULE.md
+section 17 item 2), open a new session, tell it to work by the role file `qingxing-age.md` (in `~/.claude/agents/` or the
+project's `.claude/agents/`) and to write its report to a file in `$S`, and give it the same brief.
 
 ```text
 Review <base>..<tip> (<step>) of {{PROJECT}}. Use your own worktree in the scratchpad; do not touch the main directory.

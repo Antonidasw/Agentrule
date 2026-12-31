@@ -6,6 +6,9 @@ The rules of the review (who, in which order, when to stop, what counts as a fin
 ## The layers
 
 Layer 0 is the independent tester (人间清醒阿哥, the `qingxing-age` Claude subagent; see `docs/reviews/templates/prompts.md`).
+When another AI runs the pipeline (`RULE.md` §17 item 2), layer 0 is a new session that works by the same role file. The
+scripts then need a shell with network access that may write to `$S` and add git worktrees; if that AI's sandbox
+refuses, ask the owner, do not work around it.
 The model layers each run in their own throwaway worktree, read-only, with the same brief. Which layers run, and in
 which order, is said in `RULE.md` §17 item 1; this table follows it.
 
