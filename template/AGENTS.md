@@ -51,6 +51,7 @@ The full text is `RULE.md` section 5. For a project that moves in steps: {{OWNER
 - **Change directly**: ≤3 files, ≤200 lines, L2 only, no dependencies / native / auth / persistence → you may change it directly, but still say first which files and why.
 - **One confirmation**: 4–5 files or 200–400 lines, a new page / component / API call (without a user interface: command / handler / job), a change to a shared component, touching L1 → plan first, then act.
 - **Two confirmations**: L0, dependencies, permissions and app id, sign-in and tokens, push, persistence or database structure, idempotent write semantics, camera and upload, >5 files or >400 lines, deleting or renaming → a plan plus an execution checklist; change only after both confirmations.
+- **Emergency** (production is broken, and {{OWNER}} calls it an emergency): one confirmation instead of two, and the review may follow the push; the conditions are in `RULE.md` section 5.4.
 
 This list is shorter than section 5: when a change is not plainly under "Change directly", open section 5.
 

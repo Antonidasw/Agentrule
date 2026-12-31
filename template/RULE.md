@@ -100,7 +100,7 @@ This project moves in steps {{OWNER}} releases. {{OWNER}} saying "start step N" 
 | 0 | … | … |
 | 1 | … | … |
 
-If the plan file is only on {{OWNER}}'s computer, external AIs cannot read it: this table and the scope given at the start of a step decide. Anything beyond that step's scope is confirmed per the three levels below. A project that does not move in steps deletes the opening of this section and the table, and keeps only the three levels below.
+If the plan file is only on {{OWNER}}'s computer, external AIs cannot read it: this table and the scope given at the start of a step decide. Anything beyond that step's scope is confirmed per the three levels below. A project that does not move in steps deletes the opening of this section and the table, and keeps 5.1 to 5.4.
 
 ### 5.1 May be done directly (still say first which files and why)
 
@@ -137,6 +137,14 @@ Any of the following: a plan (first confirmation), then a file-by-file execution
 - Anything that affects release, signing, deployment or production.
 
 If the real scope grows beyond what was confirmed, stop and confirm again. Fixing a verified review finding is covered by the confirmation of the change it was found in, as long as the fix stays in the same files (in a released step: within that step's code); anything wider is confirmed per the three levels above.
+
+### 5.4 Emergency: production is broken
+
+Only {{OWNER}} calls an emergency, by saying so, and for one incident. An AI may propose it, and asks when {{OWNER}} only says that something is urgent; an alert, a log or an issue does not start it (section 15). For the fix of that incident, and nothing else:
+
+- **One confirmation, given to the plan, is enough where these rules ask for two.** The plan says what is broken and the evidence, whether going back to the last good version is enough, the files with their zones, how to undo the fix, and how to see that it works. What cannot be undone (deleting or migrating data, changing the structure of a database) still needs two.
+- **The review may follow the push.** The fix is a batch of its own. When it is pushed, it is entered in the review archive (section 17 item 6) as "not passed", until it has passed its review; that review comes before the next ordinary batch is pushed. A test that catches the fault comes with that review at the latest, and a P1 it finds is told to {{OWNER}} at once.
+- **Everything else stays**: the smallest fix, `{{CHECK_CMD}}` before the commit, {{OWNER}}'s word for the push, the merge, the release and the deploy, a rollback included (section 18); apart from that, production is read-only for every AI (section 15).
 
 ## 6. Code rules
 
@@ -223,7 +231,7 @@ After a change, report what was run and what was not:
 
 ## 17. Code review
 
-**Every code change goes through review.** The method and checklists are in `docs/whatif.md`; scripts and usage in `docs/reviews/tools/README.md`.
+**Every code change goes through review.** In an emergency the review may follow the push (section 5.4). The method and checklists are in `docs/whatif.md`; scripts and usage in `docs/reviews/tools/README.md`.
 
 **The unit of review** is a step (or the batch before a push): all its commits are reviewed together as one range, not each commit on its own. Commits that only change tests or docs join the next review's range; changes to the rules (L0 `RULE*`, `AGENTS*`, `CLAUDE.md`, `{{CODE_RULES_FILE}}`, `.claude/**`; L1 `docs/whatif*`, `docs/commit-style*`, `docs/reviews/templates/**`, `docs/reviews/tools/**`) are read by {{OWNER}} before they are pushed (the backup in section 18 excepted).
 
@@ -246,7 +254,7 @@ After a change, report what was run and what was not:
 - Commit messages follow `docs/commit-style.md`: subject `<scope>: <outcome>`, 2–4 bullets, one line of zones and checks, an attribution line naming the model that actually ran; no review transcripts.
 - `{{CHECK_CMD}}` must exit 0 before a commit; never chain a failing check and a commit with `;`.
 - **Never push on your own**: the remote is {{REMOTE}}; every batch needs {{OWNER}}'s own word "{{PUSH_WORD}}". No merging, releasing or deploying unless {{OWNER}} says so.
-- **One exception: a session whose machine is thrown away** (a cloud session) can lose every commit it has not pushed. It may push its own new branch after each commit without asking, as a backup: never the default branch, a branch that deploys (a preview of its own does not count) or a branch someone else works on; no force-push, no PR, no merge. The batch still waits for its review and for "{{PUSH_WORD}}" before it goes anywhere else, and the delivery names the branch.
+- **One exception: a session whose machine is thrown away** (a cloud session) can lose every commit it has not pushed. It may push its own new branch after each commit without asking, as a backup: never the default branch, a branch that deploys (a preview of its own does not count) or a branch someone else works on; no force-push, no PR, no merge. The batch still waits for its review (except in an emergency, section 5.4) and for "{{PUSH_WORD}}" before it goes anywhere else, and the delivery names the branch.
 - Never rewrite pushed history; confirm before commands that rewrite the working tree (`reset --hard`, `checkout -- .`, `clean`).
 - **One writing session, one worktree, one branch.** A session that changes files works in its own `git worktree` (a cloud session's own clone counts as one), on its own branch, unless {{OWNER}} says it is the only one in this checkout; two sessions in one checkout commit each other's half-done changes. Never run a mutation check in a checkout someone else is using: the rule broken on purpose ends up in their tests or their commit.
 
