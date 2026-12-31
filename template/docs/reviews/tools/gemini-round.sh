@@ -1,6 +1,7 @@
 #!/bin/bash
 # Gemini 4 Neon (xhigh) via the Antigravity CLI (agy), plan mode + sandbox, no shell tool, throwaway worktree.
-# The model is the owner's choice; GEMINI_MODEL overrides it for one run.
+# The model is the owner's choice; GEMINI_MODEL overrides it for one run. Google's gemini-cli reads the same name, so a
+# value set for that tool counts here too: the first line of gemini.status names the model.
 # Usage: gemini-round.sh <scratch-dir> <tip-commit>   (run with nohup; can take up to ~40 min)
 # Needs: $S/BRIEF.md, $S/prompt-gemini.txt (small: brief inline, everything else read from files), optional $S/PLAN.md.
 # Exit 0: gemini.out is a finished review of <tip-commit>. Otherwise exit 1. The last line of gemini.status says which, and why.
@@ -13,7 +14,7 @@ mkdir "$S/gemini.lock" || { echo "another gemini round is running in $S (if not:
 result="NOT A REVIEW: stopped before the end"
 no_review() { result="NOT A REVIEW: $1"; exit 1; }
 trap 'echo "$result" >> "$S/gemini.status"; rmdir "$S/gemini.lock"; touch "$S/gemini.done"; cat "$S/gemini.status"' EXIT
-rm -f "$S/gemini.done"; echo "start $(date '+%H:%M:%S')" > "$S/gemini.status"
+rm -f "$S/gemini.done"; echo "start $(date '+%H:%M:%S') · ${GEMINI_MODEL:-gemini-4-neon-xhigh}" > "$S/gemini.status"
 [ ! -f "$S/gemini.out" ] || mv "$S/gemini.out" "$S/gemini.prev.$(date +%m%d-%H%M%S).out"   # an earlier report must not pass for this round's
 [ -s "$S/prompt-gemini.txt" ] && [ -s "$S/BRIEF.md" ] || no_review "it needs $S/prompt-gemini.txt and $S/BRIEF.md"
 git -C "$R" worktree remove --force "$W" 2>/dev/null   # finds it through links too, and when its folder is already gone

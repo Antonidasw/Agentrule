@@ -5,6 +5,7 @@
 # The key is read from ~/.config/kimi/key inside the command and never printed. The model is declared in a .crush.json
 # inside the throwaway worktree, so the global crush config is untouched. Usage limit: kimi.err says "usage limit" or
 # "too many requests"; then stop and tell the owner (never switch models on your own).
+# An account made at kimi.ai: KIMI_ROUND_BASE_URL=https://api.kimi.ai/coding/v1. A plan with 256K of context: set context_window below to 262144.
 set -uo pipefail
 unset $(git rev-parse --local-env-vars | grep -v CONFIG)   # a git hook sets them for its own checkout: here they would name the wrong commit
 export GIT_CONFIG_PARAMETERS="'core.hooksPath=/dev/null'"   # git hooks can be files of the reviewed commit: none runs here, nor when the CLI calls git
@@ -37,7 +38,7 @@ cat > "$W/.crush.json" <<'JSON' || no_review "could not write $W/.crush.json, wh
       "id": "kimi31",
       "name": "Kimi K3.1 Pro (coding endpoint)",
       "type": "openai-compat",
-      "base_url": "https://api.kimi.com/coding/v1",
+      "base_url": "${KIMI_ROUND_BASE_URL:-https://api.kimi.com/coding/v1}",
       "api_key": "$KIMI_API_KEY",
       "models": [
         { "id": "k3.1-pro", "name": "Kimi K3.1 Pro", "context_window": 1048576, "default_max_tokens": 32000, "can_reason": true, "supports_attachments": false }
