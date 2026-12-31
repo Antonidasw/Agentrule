@@ -13,7 +13,7 @@ This file is authoritative. `RULE.ZH.md` is its Chinese parallel, section by sec
 
 - Every AI starts at the root `AGENTS.md`, then reads all of this file (or `RULE.ZH.md`) and of `{{CODE_RULES_FILE}}` before its first change. Codex and Cursor load `AGENTS.md` by themselves. Claude Code loads `CLAUDE.md`, so that file holds the line `@AGENTS.md`, which brings `AGENTS.md` in; a mere mention of the name brings in nothing. Start sessions in the project root: from a subfolder, Claude Code does not read the project's `.claude/settings.json`, and leaves that line out until someone has allowed the import.
 - Talk to the repository owner ({{OWNER}}) in {{OWNER_LANGUAGE}}, conclusion first, plain words. Code, comments, commit messages, PRs and material for external review models are in English.
-- The two files say the same; read either, also for mixed-language requests. Where they conflict, this file wins. Every document has a Chinese parallel with `.ZH` in its name (`AGENTS.ZH.md`, `docs/whatif.ZH.md`, `docs/commit-style.ZH.md`); English files reference English files, and a Chinese parallel may reference the matching `.ZH` file.
+- The two files say the same; read either, also for mixed-language requests. Where they conflict, this file wins. `RULE.md`, `AGENTS.md`, `docs/whatif.md` and `docs/commit-style.md` each have a Chinese parallel with `.ZH` in its name; the files under `docs/reviews/` have none. English files reference English files, and a Chinese parallel may reference the matching `.ZH` file.
 
 ## 2. Technology baseline (no stack changes)
 
@@ -71,7 +71,8 @@ Not to be edited, deleted, renamed or refactored without {{OWNER}}'s explicit co
 - New strings (all languages together)
 - **New** tests; `docs/**` except the contract and the files listed as L1 above
 - Note: **changing or deleting** an existing test that guards L0/L1 code takes that code's zone — loosening an assertion to make it pass needs the same confirmation as changing the code
-- A bug fix within the task (no refactoring around it)
+- A bug fix in the files above (in an L0 or L1 file, that file's zone counts; no refactoring around it)
+- Without a user interface: the task's own commands, handlers or jobs, except those listed as L0 or L1 themselves (one that only calls L0 or L1 code is still L2)
 
 ### 4.4 Enforced behaviour
 
@@ -83,7 +84,7 @@ Not to be edited, deleted, renamed or refactored without {{OWNER}}'s explicit co
 
 ## 5. Confirmation levels
 
-This project moves in steps {{OWNER}} releases. "Start step N" is **one confirmation** for the features of step N in the table below. It covers:
+This project moves in steps {{OWNER}} releases. {{OWNER}} saying "start step N" is **one confirmation** for the features of step N in the table below. It covers:
 
 - the L1 and L2 files those features need;
 - fixes for review findings **verified** during that step (within that step's code);
@@ -98,13 +99,13 @@ This project moves in steps {{OWNER}} releases. "Start step N" is **one confirma
 
 If the plan file is only on {{OWNER}}'s computer, external AIs cannot read it: this table and the scope given at the start of a step decide. Anything beyond that step's scope is confirmed per the three levels below. A project that does not move in steps deletes the opening of this section and the table, and keeps only the three levels below.
 
-### 5.1 May be done directly (still say which files and why)
+### 5.1 May be done directly (still say first which files and why)
 
 All of:
 
-- At most 3 files and 200 lines;
+- At most 3 files and 200 lines (here and in 5.2 and 5.3, the review archive of section 17 does not count);
 - L2 only; no dependencies, native or deployment config, build config, auth, network base, persistence or data migration;
-- No deleting, batch renaming or batch formatting;
+- No deleting files, no batch renaming or batch formatting;
 - No change to a core user-visible flow ([PROJECT FILL-IN]: list the core flows, e.g. sign-in, check-in, payment, push).
 
 ### 5.2 One confirmation
@@ -112,9 +113,9 @@ All of:
 Any of the following: give a plan (goal, files with zones, approach, risks, verification commands) and wait for confirmation before starting:
 
 - 4–5 files, or 200–400 lines;
-- A new page, component, data query or API call;
+- A new page, component, data query or API call; without a user interface, a new command, handler or job;
 - A change to a user-visible flow, form, list filter, or how a write's result is shown;
-- A change to shared components, shared utilities, theme; strings in several languages;
+- A change to shared components, shared utilities, theme; rewording existing strings in several languages (new strings that come with the task are L2, section 4.3);
 - Touching L1.
 
 ### 5.3 Two confirmations
@@ -132,7 +133,7 @@ Any of the following: a plan (first confirmation), then a file-by-file execution
 - Batch formatting, batch lint fixes, batch replacements, automated migrations;
 - Anything that affects release, signing, deployment or production.
 
-If the real scope grows beyond what was confirmed, stop and confirm again.
+If the real scope grows beyond what was confirmed, stop and confirm again. Fixing a verified review finding is covered by the confirmation of the change it was found in, as long as the fix stays in the same files (in a released step: within that step's code); anything wider is confirmed per the three levels above.
 
 ## 6. Code rules
 
@@ -234,7 +235,7 @@ After a change, report what was run and what was not:
    - What this project could avoid and needs at most one failure plus any normal conditions is a finding; a minor consequence makes it P3.
    - When the confirmation rounds of the last layer that runs (normally {{FINAL_LAYER}}) report only P3s, or after three confirmation rounds, stop and hand the remaining items with a recommendation to {{OWNER}}; do not add rounds on your own. With a P1 or P2 still open after the third round, the batch has not passed (item 7).
 6. **Archive**: brief, each layer's report and the PRIOR summary (each layer's findings and what was done) go in `docs/reviews/<yyyy-mm>/<name>/`, with local temp paths stripped. Templates are in `docs/reviews/templates/`.
-7. **Passed ≠ pushed**: a batch has passed when every layer it needs has run (one left out under item 2 or section 15 is named in the record; if that leaves no model layer, the batch has not passed) and no P1 or P2 that holds is still open (one {{OWNER}} decides to keep counts as open). A P1 or P2 left after the third confirmation round means "not passed", and the record says so even if {{OWNER}} then decides to push. Only a further round that {{OWNER}} asks for can change that, by confirming the fix and leaving no P1 or P2 open. A pass only makes a batch ready; pushing still needs {{OWNER}}'s word (section 18).
+7. **Passed ≠ pushed**: a batch has passed when every layer it needs has run (one left out under item 2 or section 15 is named in the record; if no model layer has run, the batch has not passed) and no P1 or P2 that holds is still open (one {{OWNER}} decides to keep counts as open). A P1 or P2 left after the third confirmation round means "not passed", and the record says so even if {{OWNER}} then decides to push. Only a further round that {{OWNER}} asks for can change that, by confirming the fix and leaving no P1 or P2 open. A pass only makes a batch ready; pushing still needs {{OWNER}}'s word (section 18).
 
 ## 18. Git and commits
 
