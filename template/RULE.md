@@ -4,6 +4,8 @@ This document defines the boundaries, confirmation process, review process, comm
 
 This file is authoritative. `RULE.ZH.md` is its Chinese parallel, section by section; the two change in the same commit. Where they conflict, this file wins. Code-level conventions (architecture, naming, time, money, storage…) live in `{{CODE_RULES_FILE}}`; this file does not repeat them and points there only when needed.
 
+<!-- Agentrule v2026.12.31. Keep this line: the next sync with the template starts from this version. -->
+
 <!-- Template note (delete this comment once the project fills it in):
      From the Agentrule template. {{…}} are placeholders; "[PROJECT FILL-IN]" marks a passage to write for the project; delete the marker once written.
      All section numbers stay the same in every project (no section is dropped or renumbered); review briefs and whatif.md cite them by number (above all §4 zones, §5 confirmations, §17 review, §18 Git).
